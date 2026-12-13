@@ -153,8 +153,10 @@ struct SettingsRootView: View {
     /// Snapshots skip the scroll view: on macOS 26 its content isn't drawn into images.
     @ViewBuilder private var pageArea: some View {
         if SnapshotMode.isActive {
+            // A fixed height keeps tall pages anchored at the top instead of centered.
             pageContent
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .frame(maxWidth: .infinity)
+                .frame(height: SettingsWindowController.windowSize.height, alignment: .top)
                 .clipped()
         } else {
             ScrollView { pageContent }
