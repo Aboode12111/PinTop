@@ -13,7 +13,7 @@ permissions:
 jobs:
   build:
     name: Build PinTop.dmg
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 30
     env:
       # Optional. Add these repository secrets to ship a signed, notarized app
