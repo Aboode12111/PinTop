@@ -126,10 +126,12 @@ enum AX {
 
 /// Passing a click on to a real window.
 enum Mouse {
-    /// The window that would receive a click at `point` (global, top-left origin),
-    /// ignoring PinTop's own windows, which never catch the passed-on click.
+    /// The window that would receive a click at `point` (global, top-left origin).
+    /// Skips PinTop's own windows, which never catch the passed-on click, and the
+    /// see-through full-screen layers of the Dock and the desktop.
     static func windowID(at point: CGPoint) -> CGWindowID? {
         let ownPID = ProcessInfo.processInfo.processIdentifier
+        let screens = NSScreen.screens.map { $0.frame.size }
         let list = (CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
             as? [[String: Any]]) ?? []
         for info in list {
@@ -139,6 +141,9 @@ enum Mouse {
                   let bounds = CGRect(dictionaryRepresentation: boundsDict),
                   bounds.contains(point) else { continue }
             if let alpha = info[kCGWindowAlpha as String] as? Double, alpha <= 0.01 { continue }
+            let layer = info[kCGWindowLayer as String] as? Int ?? 0
+            let coversScreen = screens.contains { bounds.width >= $0.width && bounds.height >= $0.height - 40 }
+            if layer != 0 && coversScreen { continue }
             return id
         }
         return nil

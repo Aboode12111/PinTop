@@ -279,10 +279,14 @@ final class PinnedWindow: NSObject, SCStreamOutput, SCStreamDelegate, OverlayDel
     private func passClick(at point: CGPoint, attempt: Int) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.04) { [weak self] in
             guard let self, !self.stopped else { return }
-            if Mouse.windowID(at: point) == self.windowID {
+            let top = Mouse.windowID(at: point)
+            if top == self.windowID {
+                Log.debug("passing click on to window \(self.windowID) at \(point)")
                 Mouse.click(at: point)
             } else if attempt < 20 {
                 self.passClick(at: point, attempt: attempt + 1)
+            } else {
+                Log.debug("not passing click: window \(top.map(String.init) ?? "none") is on top at \(point)")
             }
         }
     }

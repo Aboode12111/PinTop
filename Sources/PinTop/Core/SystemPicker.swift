@@ -24,6 +24,7 @@ final class SystemPicker: NSObject, SCContentSharingPickerObserver {
         picker.defaultConfiguration = config
         self.onPick = onPick
         picker.isActive = true
+        NSApp.activate(ignoringOtherApps: true)
         picker.present(using: .window)
         Log.debug("system picker presented")
     }

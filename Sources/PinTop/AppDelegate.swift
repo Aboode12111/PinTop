@@ -32,6 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .sink { [weak self] in self?.reregisterIfNeeded() }
             .store(in: &cancellables)
 
+        Log.debug("launched: accessibility \(Permissions.hasAccessibility), screen recording \(Permissions.hasScreenRecording)")
         PinManager.shared.start()
         statusBar.start()
 
