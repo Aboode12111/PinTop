@@ -12,6 +12,12 @@ on:
 permissions:
   contents: write
 
+# Publishing a release on github.com starts two runs for the same tag
+# (the tag push and the release); run them one after the other.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
     name: Build PinTop.dmg
