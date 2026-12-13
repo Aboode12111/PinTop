@@ -18,7 +18,6 @@
   <img src="docs/demo.gif" width="800" alt="PinTop demo: pin a video call so it stays on top while you work">
 </p>
 
-<p align="center"><a href="docs/demo.mp4">Watch the demo in HD</a></p>
 
 ## Install
 
