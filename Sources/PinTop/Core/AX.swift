@@ -117,13 +117,58 @@ enum AX {
                width: rect.width,
                height: rect.height)
     }
+
+    /// AppKit screen point (bottom-left origin) → global display point (top-left origin).
+    static func globalPoint(fromCocoa point: NSPoint) -> CGPoint {
+        CGPoint(x: point.x, y: primaryScreenHeight - point.y)
+    }
+}
+
+/// Passing a click on to a real window.
+enum Mouse {
+    /// The window that would receive a click at `point` (global, top-left origin),
+    /// ignoring PinTop's own windows, which never catch the passed-on click.
+    static func windowID(at point: CGPoint) -> CGWindowID? {
+        let ownPID = ProcessInfo.processInfo.processIdentifier
+        let list = (CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+            as? [[String: Any]]) ?? []
+        for info in list {
+            guard let owner = info[kCGWindowOwnerPID as String] as? pid_t, owner != ownPID,
+                  let id = info[kCGWindowNumber as String] as? CGWindowID,
+                  let boundsDict = info[kCGWindowBounds as String] as? NSDictionary,
+                  let bounds = CGRect(dictionaryRepresentation: boundsDict),
+                  bounds.contains(point) else { continue }
+            if let alpha = info[kCGWindowAlpha as String] as? Double, alpha <= 0.01 { continue }
+            return id
+        }
+        return nil
+    }
+
+    /// Sends a single left click at `point` (global, top-left origin).
+    static func click(at point: CGPoint) {
+        let source = CGEventSource(stateID: .hidSystemState)
+        for type in [CGEventType.leftMouseDown, .leftMouseUp] {
+            guard let event = CGEvent(mouseEventSource: source, mouseType: type,
+                                      mouseCursorPosition: point, mouseButton: .left) else { return }
+            event.setIntegerValueField(.mouseEventClickState, value: 1)
+            event.post(tap: .cghidEventTap)
+        }
+    }
 }
 
 /// Permission checks and shortcuts into System Settings.
 enum Permissions {
     static var hasAccessibility: Bool { SnapshotMode.isActive || AXIsProcessTrusted() }
-    static var hasScreenRecording: Bool { SnapshotMode.isActive || CGPreflightScreenCaptureAccess() }
-    static var allGranted: Bool { hasAccessibility && hasScreenRecording }
+    /// Optional. With it, the shortcut pins the window you're using right away;
+    /// without it, you choose the window in macOS's window picker.
+    static var hasScreenRecording: Bool {
+        if SnapshotMode.isActive { return true }
+        // Lets the automated test try the picker path on a Mac that has the permission.
+        if ProcessInfo.processInfo.environment["PINTOP_ASSUME_NO_SCREEN_RECORDING"] != nil { return false }
+        return CGPreflightScreenCaptureAccess()
+    }
+    /// Everything PinTop can't work without.
+    static var requiredGranted: Bool { hasAccessibility }
 
     static func requestAccessibility() {
         let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String

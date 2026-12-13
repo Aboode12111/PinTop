@@ -11,7 +11,11 @@ enum OverlayMode: Equatable {
 }
 
 protocol OverlayDelegate: AnyObject {
-    func overlayClicked()
+    /// A click on the copy (mouse down and up without dragging). `point` is in
+    /// screen coordinates (AppKit, bottom-left origin).
+    func overlayClicked(at point: NSPoint)
+    /// The copy's content was dragged: bring the real window forward, nothing else.
+    func overlayActivated()
     func overlayDragged(by delta: CGSize)
     func overlayDragEnded()
     func overlayRequestsUnpin()
@@ -160,24 +164,25 @@ final class OverlaySurfaceView: NSView {
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
+    // A click is handled on mouse up, so it can be passed on to the real window
+    // whole (its close button, a link, a text field...). Dragging the title bar
+    // moves the window instead.
+    private var downInTitleBar = false
+
     override func mouseDown(with event: NSEvent) {
         let p = convert(event.locationInWindow, from: nil)
         didDrag = false
-        if p.y >= bounds.maxY - OverlaySurfaceView.titleBarHeight {
-            // Title bar: allow dragging the pinned window around.
-            dragStart = NSEvent.mouseLocation
-        } else {
-            dragStart = nil
-            delegate?.overlayClicked()
-        }
+        downInTitleBar = p.y >= bounds.maxY - OverlaySurfaceView.titleBarHeight
+        dragStart = NSEvent.mouseLocation
     }
 
     override func mouseDragged(with event: NSEvent) {
         guard let start = dragStart else { return }
         let now = NSEvent.mouseLocation
         let delta = CGSize(width: now.x - start.x, height: now.y - start.y)
-        guard didDrag || abs(delta.width) > 2 || abs(delta.height) > 2 else { return }
+        guard didDrag || abs(delta.width) > 3 || abs(delta.height) > 3 else { return }
         didDrag = true
+        guard downInTitleBar else { return }
         dragStart = now
         delegate?.overlayDragged(by: delta)
     }
@@ -185,10 +190,12 @@ final class OverlaySurfaceView: NSView {
     override func mouseUp(with event: NSEvent) {
         defer { dragStart = nil; didDrag = false }
         guard dragStart != nil else { return }
-        if didDrag {
+        if !didDrag {
+            delegate?.overlayClicked(at: NSEvent.mouseLocation)
+        } else if downInTitleBar {
             delegate?.overlayDragEnded()
         } else {
-            delegate?.overlayClicked()
+            delegate?.overlayActivated()
         }
     }
 

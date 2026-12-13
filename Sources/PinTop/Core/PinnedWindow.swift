@@ -5,7 +5,7 @@ import ScreenCaptureKit
 enum PinError: LocalizedError {
     case windowNotCapturable
     var errorDescription: String? {
-        "macOS wouldn't let PinTop show this window. Check Screen Recording access in Settings."
+        "macOS wouldn't let PinTop show this window. Try pinning it again."
     }
 }
 
@@ -34,6 +34,9 @@ final class PinnedWindow: NSObject, SCStreamOutput, SCStreamDelegate, OverlayDel
     private var resizeWork: DispatchWorkItem?
     private(set) var mode: OverlayMode = .hidden
     private var stopped = false
+    /// While the real window is being brought forward, keep the copy out of the way
+    /// so it can't catch the click that is being passed on.
+    private var focusingUntil = Date.distantPast
 
     private let observedNotifications: [String] = [
         kAXMovedNotification, kAXResizedNotification, kAXUIElementDestroyedNotification,
@@ -61,8 +64,14 @@ final class PinnedWindow: NSObject, SCStreamOutput, SCStreamDelegate, OverlayDel
 
     // MARK: Lifecycle
 
-    func start(completion: @escaping (Error?) -> Void) {
+    /// Starts the live copy. `pickedFilter` comes from macOS's window picker; without
+    /// it PinTop looks the window up itself, which needs Screen Recording.
+    func start(pickedFilter: SCContentFilter? = nil, completion: @escaping (Error?) -> Void) {
         installObserver()
+        if let pickedFilter {
+            startStream(filter: pickedFilter, completion: completion)
+            return
+        }
         SCShareableContent.getExcludingDesktopWindows(false, onScreenWindowsOnly: false) { [weak self] content, error in
             DispatchQueue.main.async {
                 guard let self, !self.stopped else { return }
@@ -70,20 +79,24 @@ final class PinnedWindow: NSObject, SCStreamOutput, SCStreamDelegate, OverlayDel
                     completion(error ?? PinError.windowNotCapturable)
                     return
                 }
-                let filter = SCContentFilter(desktopIndependentWindow: scWindow)
-                let stream = SCStream(filter: filter, configuration: self.makeConfiguration(filter: filter), delegate: self)
-                do {
-                    try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: .main)
-                } catch {
-                    completion(error)
-                    return
-                }
-                self.filter = filter
-                self.stream = stream
-                stream.startCapture { error in
-                    DispatchQueue.main.async { completion(error) }
-                }
+                self.startStream(filter: SCContentFilter(desktopIndependentWindow: scWindow), completion: completion)
             }
+        }
+    }
+
+    private func startStream(filter: SCContentFilter, completion: @escaping (Error?) -> Void) {
+        guard !stopped else { return }
+        let stream = SCStream(filter: filter, configuration: makeConfiguration(filter: filter), delegate: self)
+        do {
+            try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: .main)
+        } catch {
+            completion(error)
+            return
+        }
+        self.filter = filter
+        self.stream = stream
+        stream.startCapture { error in
+            DispatchQueue.main.async { completion(error) }
         }
     }
 
@@ -157,7 +170,7 @@ final class PinnedWindow: NSObject, SCStreamOutput, SCStreamDelegate, OverlayDel
             newMode = .hidden
         } else if !onThisSpace && !settings.followAcrossSpaces {
             newMode = .hidden
-        } else if isFocused {
+        } else if isFocused || Date() < focusingUntil {
             newMode = (settings.showBorder && settings.borderWhileFocused && !isMoving) ? .border : .hidden
         } else {
             newMode = .mirror
@@ -197,12 +210,31 @@ final class PinnedWindow: NSObject, SCStreamOutput, SCStreamDelegate, OverlayDel
 
     // MARK: Focus
 
-    func focusRealWindow() {
-        AX.focus(window: element, pid: pid)
-        // Hide the copy right away so the real window takes over without a double image.
+    /// Brings the real window forward. With `clickAt` (global, top-left origin), the
+    /// click that landed on the copy is then passed on to the real window, so the
+    /// first click already works: the close button closes, a button presses.
+    func focusRealWindow(clickAt point: CGPoint? = nil) {
+        focusingUntil = Date().addingTimeInterval(0.8)
+        // Hide the copy right away so the real window takes over without a double image,
+        // and so the copy can't catch the passed-on click.
         setMode(AppSettings.shared.showBorder && AppSettings.shared.borderWhileFocused ? .border : .hidden)
-        for delay in [0.08, 0.25] {
+        AX.focus(window: element, pid: pid)
+        if let point { passClick(at: point, attempt: 0) }
+        for delay in [0.08, 0.25, 0.85] {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { PinManager.shared.refreshAll() }
+        }
+    }
+
+    /// Clicks only once the real window is the one under the pointer; never clicks
+    /// whatever happens to be there instead.
+    private func passClick(at point: CGPoint, attempt: Int) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.04) { [weak self] in
+            guard let self, !self.stopped else { return }
+            if Mouse.windowID(at: point) == self.windowID {
+                Mouse.click(at: point)
+            } else if attempt < 12 {
+                self.passClick(at: point, attempt: attempt + 1)
+            }
         }
     }
 
@@ -300,7 +332,9 @@ final class PinnedWindow: NSObject, SCStreamOutput, SCStreamDelegate, OverlayDel
 
     // MARK: OverlayDelegate
 
-    func overlayClicked() { focusRealWindow() }
+    func overlayClicked(at point: NSPoint) { focusRealWindow(clickAt: AX.globalPoint(fromCocoa: point)) }
+
+    func overlayActivated() { focusRealWindow() }
 
     func overlayDragged(by delta: CGSize) {
         var frame = panel.frame

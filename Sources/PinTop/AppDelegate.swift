@@ -36,7 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusBar.start()
 
         let settings = AppSettings.shared
-        if !Permissions.allGranted {
+        if !Permissions.requiredGranted {
             SettingsWindowController.shared.show(page: .permissions)
         } else if !settings.hasSeenWelcome {
             SettingsWindowController.shared.show(page: .shortcuts)

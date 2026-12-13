@@ -39,7 +39,7 @@ struct PinnedPage: View {
                 HStack {
                     Spacer()
                     Button {
-                        nav.showPicker = true
+                        nav.chooseWindow()
                     } label: {
                         Label("Pin Another Window…", systemImage: "plus")
                     }
@@ -92,7 +92,7 @@ struct PinnedPage: View {
                 }
             }
             Button {
-                nav.showPicker = true
+                nav.chooseWindow()
             } label: {
                 Label("Choose a Window…", systemImage: "macwindow.on.rectangle")
             }

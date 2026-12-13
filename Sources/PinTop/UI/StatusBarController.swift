@@ -65,7 +65,11 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         menu.addItem(pinItem)
 
         menu.addItem(ClosureMenuItem(title: "Choose a Window to Pin…", symbol: "macwindow.on.rectangle") {
-            SettingsWindowController.shared.show(page: .pinned, openPicker: true)
+            if Permissions.hasScreenRecording {
+                SettingsWindowController.shared.show(page: .pinned, openPicker: true)
+            } else {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { manager.pickWithSystemPicker() }
+            }
         })
 
         menu.addItem(.separator())
@@ -101,7 +105,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             menu.addItem(all)
         }
 
-        if !Permissions.allGranted {
+        if !Permissions.requiredGranted {
             menu.addItem(.separator())
             let warn = ClosureMenuItem(title: "Finish Setup — Permissions Needed", symbol: "exclamationmark.triangle.fill") {
                 SettingsWindowController.shared.show(page: .permissions)

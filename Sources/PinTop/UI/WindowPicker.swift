@@ -139,12 +139,12 @@ struct WindowPickerView: View {
 
     @ViewBuilder private var content: some View {
         if !Permissions.hasScreenRecording {
-            message(symbol: "rectangle.dashed.badge.record",
-                    title: "Screen Recording access needed",
-                    detail: "PinTop needs it to show a window's live copy on top.",
-                    button: "Open Permissions") {
+            message(symbol: "macwindow.on.rectangle",
+                    title: "Pick the window with macOS",
+                    detail: "Point at the window you want and click Share This Window.",
+                    button: "Choose a Window…") {
                 nav.showPicker = false
-                nav.page = .permissions
+                PinManager.shared.pickWithSystemPicker()
             }
         } else if model.loading {
             VStack(spacing: 10) {

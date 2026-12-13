@@ -54,6 +54,16 @@ enum SettingsPage: String, CaseIterable, Identifiable {
 final class SettingsNavigation: ObservableObject {
     @Published var page: SettingsPage = .general
     @Published var showPicker = false
+
+    /// "Choose a window to pin": PinTop's own list when Screen Recording is on,
+    /// otherwise macOS's window picker, which needs no permission.
+    func chooseWindow() {
+        if Permissions.hasScreenRecording {
+            showPicker = true
+        } else {
+            PinManager.shared.pickWithSystemPicker()
+        }
+    }
 }
 
 final class SettingsWindowController: NSObject {
@@ -69,7 +79,7 @@ final class SettingsWindowController: NSObject {
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
         if openPicker {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { self.nav.showPicker = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { self.nav.chooseWindow() }
         }
     }
 
@@ -182,7 +192,7 @@ struct Sidebar: View {
     @EnvironmentObject var nav: SettingsNavigation
     @EnvironmentObject var settings: AppSettings
     @EnvironmentObject var manager: PinManager
-    @State private var permissionsOK = Permissions.allGranted
+    @State private var permissionsOK = Permissions.requiredGranted
     private let tick = Timer.publish(every: 1.5, on: .main, in: .common).autoconnect()
 
     var body: some View {
@@ -239,7 +249,7 @@ struct Sidebar: View {
             }
         }
         .onReceive(tick) { _ in
-            let ok = Permissions.allGranted
+            let ok = Permissions.requiredGranted
             if ok != permissionsOK { permissionsOK = ok }
         }
     }
