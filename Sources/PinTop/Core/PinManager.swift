@@ -117,8 +117,9 @@ final class PinManager: ObservableObject {
                         subtitle: "Point at it and click Share This Window", tint: .systemBlue)
         SystemPicker.shared.pickWindow { [weak self] filter in
             guard let self else { return }
-            guard let target = SystemPicker.window(for: filter),
-                  let element = AX.findWindow(pid: target.pid, windowID: target.id) else {
+            let target = SystemPicker.window(for: filter)
+            Log.debug("picked window: \(target.map { "\($0.id) pid \($0.pid)" } ?? "not found")")
+            guard let target, let element = AX.findWindow(pid: target.pid, windowID: target.id) else {
                 HUD.shared.show(symbol: "exclamationmark.triangle.fill", title: "Couldn't reach that window",
                                 subtitle: "Try picking it again", tint: .systemOrange)
                 return
@@ -161,6 +162,7 @@ final class PinManager: ObservableObject {
             guard let self else { return }
             self.pending.remove(windowID)
             if let error {
+                Log.debug("pin of window \(windowID) failed: \(error)")
                 self.unpin(windowID: windowID, silent: true)
                 HUD.shared.show(symbol: "exclamationmark.triangle.fill", title: "Couldn't pin window", subtitle: error.localizedDescription, tint: .systemRed)
                 return

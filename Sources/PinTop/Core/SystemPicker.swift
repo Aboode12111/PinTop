@@ -25,6 +25,7 @@ final class SystemPicker: NSObject, SCContentSharingPickerObserver {
         self.onPick = onPick
         picker.isActive = true
         picker.present(using: .window)
+        Log.debug("system picker presented")
     }
 
     /// The real window behind a picked filter.
@@ -56,6 +57,7 @@ final class SystemPicker: NSObject, SCContentSharingPickerObserver {
     // MARK: SCContentSharingPickerObserver
 
     func contentSharingPicker(_ picker: SCContentSharingPicker, didUpdateWith filter: SCContentFilter, for stream: SCStream?) {
+        Log.debug("picked: rect \(filter.contentRect), stream \(stream == nil ? "none" : "existing")")
         DispatchQueue.main.async {
             let callback = self.onPick
             self.onPick = nil
@@ -64,10 +66,12 @@ final class SystemPicker: NSObject, SCContentSharingPickerObserver {
     }
 
     func contentSharingPicker(_ picker: SCContentSharingPicker, didCancelFor stream: SCStream?) {
+        Log.debug("picker cancelled")
         DispatchQueue.main.async { self.onPick = nil }
     }
 
     func contentSharingPickerStartDidFailWithError(_ error: Error) {
+        Log.debug("picker failed: \(error)")
         DispatchQueue.main.async {
             self.onPick = nil
             HUD.shared.show(symbol: "exclamationmark.triangle.fill", title: "Couldn't open the window picker",

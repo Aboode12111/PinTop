@@ -26,6 +26,12 @@ final class PinnedWindow: NSObject, SCStreamOutput, SCStreamDelegate, OverlayDel
     private let panel: OverlayPanel
     private var stream: SCStream?
     private var filter: SCContentFilter?
+    /// macOS swaps a window's close, minimize and zoom buttons for a "being shared"
+    /// badge while any app streams it. So PinTop streams only while the live copy is
+    /// showing (you're in another app), never while you use the window itself.
+    private var wantsCapture = true
+    private var captureStarting = false
+    private var onFirstCapture: ((Error?) -> Void)?
     private var observer: AXObserver?
     private var lastAXFrame: CGRect = .zero
     private var capturedSize: CGSize = .zero
@@ -68,35 +74,76 @@ final class PinnedWindow: NSObject, SCStreamOutput, SCStreamDelegate, OverlayDel
     /// it PinTop looks the window up itself, which needs Screen Recording.
     func start(pickedFilter: SCContentFilter? = nil, completion: @escaping (Error?) -> Void) {
         installObserver()
+        onFirstCapture = completion
         if let pickedFilter {
-            startStream(filter: pickedFilter, completion: completion)
+            begin(filter: pickedFilter)
             return
         }
         SCShareableContent.getExcludingDesktopWindows(false, onScreenWindowsOnly: false) { [weak self] content, error in
             DispatchQueue.main.async {
                 guard let self, !self.stopped else { return }
                 guard let scWindow = content?.windows.first(where: { $0.windowID == self.windowID }) else {
-                    completion(error ?? PinError.windowNotCapturable)
+                    Log.debug("window \(self.windowID) not in shareable content: \(String(describing: error))")
+                    self.finishFirstCapture(error ?? PinError.windowNotCapturable)
                     return
                 }
-                self.startStream(filter: SCContentFilter(desktopIndependentWindow: scWindow), completion: completion)
+                self.begin(filter: SCContentFilter(desktopIndependentWindow: scWindow))
             }
         }
     }
 
-    private func startStream(filter: SCContentFilter, completion: @escaping (Error?) -> Void) {
+    private func begin(filter: SCContentFilter) {
         guard !stopped else { return }
-        let stream = SCStream(filter: filter, configuration: makeConfiguration(filter: filter), delegate: self)
-        do {
-            try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: .main)
-        } catch {
-            completion(error)
-            return
-        }
         self.filter = filter
-        self.stream = stream
-        stream.startCapture { error in
-            DispatchQueue.main.async { completion(error) }
+        updateCapture()
+    }
+
+    private func finishFirstCapture(_ error: Error?) {
+        let callback = onFirstCapture
+        onFirstCapture = nil
+        callback?(error)
+    }
+
+    /// Starts or stops streaming to match `wantsCapture`. The first start always runs,
+    /// so a window that can't be shown is reported right away.
+    private func updateCapture() {
+        guard !stopped, !captureStarting, let filter else { return }
+        let want = wantsCapture || onFirstCapture != nil
+        if want, stream == nil {
+            let stream = SCStream(filter: filter, configuration: makeConfiguration(filter: filter), delegate: self)
+            do {
+                try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: .main)
+            } catch {
+                captureFailed(error)
+                return
+            }
+            self.stream = stream
+            captureStarting = true
+            stream.startCapture { [weak self] error in
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    self.captureStarting = false
+                    if let error {
+                        if self.stream === stream { self.stream = nil }
+                        self.captureFailed(error)
+                        return
+                    }
+                    self.finishFirstCapture(nil)
+                    self.updateCapture()
+                }
+            }
+        } else if !want, let stream {
+            self.stream = nil
+            stream.stopCapture { _ in }
+        }
+    }
+
+    private func captureFailed(_ error: Error) {
+        Log.debug("capture of window \(windowID) failed: \(error)")
+        if onFirstCapture != nil {
+            finishFirstCapture(error)
+        } else if !stopped {
+            PinManager.shared.unpin(windowID: windowID, reason: "Can't show this window anymore")
         }
     }
 
@@ -184,6 +231,8 @@ final class PinnedWindow: NSObject, SCStreamOutput, SCStreamDelegate, OverlayDel
             panel.apply(mode: newMode, opacity: opacity)
         }
         mode = newMode
+        wantsCapture = newMode == .mirror
+        updateCapture()
     }
 
     private func syncFrame() {
@@ -232,7 +281,7 @@ final class PinnedWindow: NSObject, SCStreamOutput, SCStreamDelegate, OverlayDel
             guard let self, !self.stopped else { return }
             if Mouse.windowID(at: point) == self.windowID {
                 Mouse.click(at: point)
-            } else if attempt < 12 {
+            } else if attempt < 20 {
                 self.passClick(at: point, attempt: attempt + 1)
             }
         }
@@ -325,7 +374,9 @@ final class PinnedWindow: NSObject, SCStreamOutput, SCStreamDelegate, OverlayDel
 
     func stream(_ stream: SCStream, didStopWithError error: Error) {
         DispatchQueue.main.async { [weak self] in
-            guard let self, !self.stopped else { return }
+            // Only the current stream matters; a paused one may report its stop late.
+            guard let self, !self.stopped, stream === self.stream else { return }
+            Log.debug("stream of window \(self.windowID) stopped: \(error)")
             self.onGone?(self)
         }
     }
