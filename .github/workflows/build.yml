@@ -5,6 +5,8 @@ on:
     branches: [main]
     tags: ["v*"]
   pull_request:
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -109,7 +111,14 @@ jobs:
 
           Works on macOS 14 Sonoma or later, on Apple silicon and Intel Macs.
           NOTES
-          gh release create "$GITHUB_REF_NAME" dist/PinTop.dmg \
-            --title "PinTop $VERSION" \
-            --notes-file "$RUNNER_TEMP/notes.md" \
-            || gh release upload "$GITHUB_REF_NAME" dist/PinTop.dmg --clobber
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            # Release made on github.com: attach the disk image, fill in notes if empty.
+            gh release upload "$GITHUB_REF_NAME" dist/PinTop.dmg --clobber
+            if [ -z "$(gh release view "$GITHUB_REF_NAME" --json body --jq .body)" ]; then
+              gh release edit "$GITHUB_REF_NAME" --title "PinTop $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+            fi
+          else
+            gh release create "$GITHUB_REF_NAME" dist/PinTop.dmg \
+              --title "PinTop $VERSION" \
+              --notes-file "$RUNNER_TEMP/notes.md"
+          fi

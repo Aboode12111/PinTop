@@ -38,8 +38,10 @@ SIGN_IDENTITY="Your Cert Name" ./build.sh install
 Every push to `main` builds PinTop on GitHub's Mac machines. The disk image and
 fresh Settings screenshots are attached to each run under **Actions**.
 
-Pushing a tag such as `v1.0.1` also publishes `PinTop.dmg` on the **Releases**
-page, which is where the README's download link points.
+To publish a version, go to **Releases → Draft a new release** on GitHub, type a
+new tag such as `v1.0.1`, and click **Publish release**. The build then attaches
+`PinTop.dmg` to it automatically, which is where the README's download link
+points. Pushing a `v*` tag does the same.
 
 ### Removing the "can't check" warning
 
