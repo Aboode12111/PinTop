@@ -175,12 +175,7 @@ enum Permissions {
     static var hasAccessibility: Bool { SnapshotMode.isActive || AXIsProcessTrusted() }
     /// Optional. With it, the shortcut pins the window you're using right away;
     /// without it, you choose the window in macOS's window picker.
-    static var hasScreenRecording: Bool {
-        if SnapshotMode.isActive { return true }
-        // Lets the automated test try the picker path on a Mac that has the permission.
-        if ProcessInfo.processInfo.environment["PINTOP_ASSUME_NO_SCREEN_RECORDING"] != nil { return false }
-        return CGPreflightScreenCaptureAccess()
-    }
+    static var hasScreenRecording: Bool { SnapshotMode.isActive || CGPreflightScreenCaptureAccess() }
     /// Everything PinTop can't work without.
     static var requiredGranted: Bool { hasAccessibility }
 

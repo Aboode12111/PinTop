@@ -24,7 +24,7 @@
 
 1. [Download **PinTop.dmg**](https://github.com/Aboode12111/PinTop/releases/latest/download/PinTop.dmg) and open it.
 2. Drag **PinTop** into the **Applications** folder.
-3. Open PinTop and allow the two permissions it asks for.
+3. Open PinTop and turn on **Accessibility** when it asks.
 
 > [!NOTE]
 > **See "PinTop" Not Opened?** macOS shows this for apps that aren't notarized by Apple.
@@ -40,13 +40,17 @@
 
 Click any window, then press **⌃ ⌥ P**. That window now stays on top.
 
+macOS then shows its **Share a Window** screen: point at the window and click
+**Share This Window**. To pin with just the shortcut, turn on **Screen Recording**
+for PinTop in PinTop's Settings. It's optional.
+
 | Shortcut | What it does |
 |:--:|---|
 | **⌃ ⌥ P** | Pin or unpin the window you're using |
 | **⌃ ⌥ ⇧ P** | Unpin all windows |
 | **⌃ ⌥ H** | Hide or show pinned windows |
 
-- Click a pinned window to type in it.
+- Click a pinned window to type in it. Its close button works as usual.
 - Hover the pin badge in its corner and click to unpin.
 - Change the shortcuts and colors in **Settings**. Click the pin in the menu bar to find it.
 
@@ -70,8 +74,9 @@ macOS 14 Sonoma or later, on an Apple silicon or Intel Mac.
 ## Privacy
 
 PinTop works entirely on your Mac. It never saves or sends what it shows.
-It needs **Screen Recording** to draw the pinned window on top, and
-**Accessibility** to follow the window when it moves.
+It needs **Accessibility** to follow the pinned window when it moves.
+**Screen Recording** is optional: it only lets the shortcut pin a window
+without the macOS picker.
 
 ---
 
