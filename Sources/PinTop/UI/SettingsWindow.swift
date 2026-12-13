@@ -78,21 +78,33 @@ final class SettingsWindowController: NSObject {
             .environmentObject(nav)
             .environmentObject(AppSettings.shared)
             .environmentObject(PinManager.shared)
-        let hosting = NSHostingController(rootView: root)
-        hosting.sizingOptions = [.preferredContentSize]
-        let window = NSWindow(contentViewController: hosting)
-        window.styleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]
-        window.titlebarAppearsTransparent = true
-        window.titleVisibility = .hidden
+        let window = SettingsWindowController.makeSettingsWindow(rootView: root)
         window.title = "PinTop Settings"
         window.isMovableByWindowBackground = true
-        window.isReleasedWhenClosed = false
-        window.setFrameAutosaveName("PinTopSettings")
         NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification,
                                                object: window, queue: .main) { [weak self] _ in
             self?.nav.showPicker = false
             HotKeyCenter.shared.isPaused = false
         }
+        return window
+    }
+
+    static let windowSize = NSSize(width: 820, height: 600)
+
+    /// Builds the Settings window at an exact size. Shared with snapshot mode.
+    static func makeSettingsWindow<V: View>(rootView: V, forSnapshot: Bool = false) -> NSWindow {
+        let hosting = NSHostingController(rootView: rootView)
+        hosting.sizingOptions = []
+        let rect = NSRect(origin: .zero, size: windowSize)
+        let style: NSWindow.StyleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]
+        let window: NSWindow = forSnapshot
+            ? RetinaSnapshotWindow(contentRect: rect, styleMask: style, backing: .buffered, defer: false)
+            : NSWindow(contentRect: rect, styleMask: style, backing: .buffered, defer: false)
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
+        window.isReleasedWhenClosed = false
+        window.contentViewController = hosting
+        window.setFrame(NSRect(origin: window.frame.origin, size: windowSize), display: false)
         return window
     }
 }
@@ -126,7 +138,7 @@ struct SettingsRootView: View {
             .scrollIndicators(.automatic)
             .background(Color(nsColor: .windowBackgroundColor))
         }
-        .frame(width: 820, height: 580)
+        .frame(minWidth: 820, maxWidth: .infinity, minHeight: 580, maxHeight: .infinity)
         .ignoresSafeArea()
         .animation(.easeOut(duration: 0.2), value: nav.page)
         .sheet(isPresented: $nav.showPicker) {

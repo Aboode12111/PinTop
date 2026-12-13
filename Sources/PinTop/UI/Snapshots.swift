@@ -15,8 +15,11 @@ enum SnapshotMode {
 }
 
 /// Reports a Retina scale so text and symbols are drawn sharp even on a 1x display.
+/// Also always draws as the active window, so switches and buttons show their colors.
 final class RetinaSnapshotWindow: NSWindow {
     override var backingScaleFactor: CGFloat { 2 }
+    override var isKeyWindow: Bool { true }
+    override var isMainWindow: Bool { true }
 }
 
 final class SnapshotRenderer {
@@ -54,20 +57,11 @@ final class SnapshotRenderer {
             .environmentObject(nav)
             .environmentObject(AppSettings.shared)
             .environmentObject(PinManager.shared)
-        let hosting = NSHostingController(rootView: root)
-
-        let window = RetinaSnapshotWindow(contentRect: NSRect(x: 0, y: 0, width: 820, height: 580),
-                                          styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
-                                          backing: .buffered,
-                                          defer: false)
-        window.titlebarAppearsTransparent = true
-        window.titleVisibility = .hidden
-        window.isReleasedWhenClosed = false
+        let window = SettingsWindowController.makeSettingsWindow(rootView: root, forSnapshot: true)
         window.appearance = NSAppearance(named: appearanceName)
-        window.contentViewController = hosting
-        window.setContentSize(NSSize(width: 820, height: 580))
         window.setFrameOrigin(NSPoint(x: 60, y: 60))
-        window.orderFrontRegardless()
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
         self.window = window
 
         let suffix = appearanceName == .darkAqua ? "dark" : "light"

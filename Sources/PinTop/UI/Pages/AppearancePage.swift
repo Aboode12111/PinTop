@@ -90,7 +90,10 @@ struct SliderWithValue: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Slider(value: $value, in: range, step: step)
+            // No `step:` here: on macOS that draws a tick mark per step.
+            Slider(value: Binding(get: { value },
+                                  set: { value = min(range.upperBound, max(range.lowerBound, ($0 / step).rounded() * step)) }),
+                   in: range)
                 .frame(width: 150)
                 .controlSize(.small)
                 .tint(Theme.orange)
@@ -124,14 +127,67 @@ struct ColorSwatches: View {
                 .buttonStyle(.plain)
                 .help(hex)
             }
-            ColorPicker("", selection: Binding(
-                get: { Color(hex: settings.borderColorHex) },
-                set: { settings.borderColorHex = NSColor($0).hexString }
-            ), supportsOpacity: false)
-            .labelsHidden()
-            .frame(width: 28)
-            .help("Any color")
+            AnyColorButton()
         }
+    }
+}
+
+/// A round rainbow swatch that opens the macOS color picker for any other color.
+struct AnyColorButton: View {
+    @EnvironmentObject var settings: AppSettings
+
+    private var isCustom: Bool {
+        !AppSettings.borderPresets.contains { $0.uppercased() == settings.borderColorHex.uppercased() }
+    }
+
+    var body: some View {
+        Button {
+            ColorPanelBridge.shared.open(with: settings.borderColor) { color in
+                settings.borderColorHex = color.hexString
+            }
+        } label: {
+            ZStack {
+                Circle()
+                    .fill(AngularGradient(colors: [.red, .orange, .yellow, .green, .cyan, .blue, .purple, .red],
+                                          center: .center))
+                    .frame(width: 20, height: 20)
+                if isCustom {
+                    Circle()
+                        .fill(Color(hex: settings.borderColorHex))
+                        .frame(width: 11, height: 11)
+                        .overlay(Circle().strokeBorder(.white, lineWidth: 1.5))
+                } else {
+                    Image(systemName: "plus")
+                        .font(.system(size: 9, weight: .heavy))
+                        .foregroundStyle(.white)
+                        .shadow(color: .black.opacity(0.4), radius: 1)
+                }
+            }
+            .overlay(Circle().strokeBorder(Color(hex: settings.borderColorHex).opacity(isCustom ? 1 : 0), lineWidth: 1)
+                        .padding(-3))
+        }
+        .buttonStyle(.plain)
+        .help("Pick any color")
+    }
+}
+
+/// Routes the shared macOS color panel's changes to a closure.
+final class ColorPanelBridge: NSObject {
+    static let shared = ColorPanelBridge()
+    private var onChange: ((NSColor) -> Void)?
+
+    func open(with color: NSColor, onChange: @escaping (NSColor) -> Void) {
+        self.onChange = onChange
+        let panel = NSColorPanel.shared
+        panel.showsAlpha = false
+        panel.color = color
+        panel.setTarget(self)
+        panel.setAction(#selector(colorChanged(_:)))
+        panel.makeKeyAndOrderFront(nil)
+    }
+
+    @objc private func colorChanged(_ sender: NSColorPanel) {
+        onChange?(sender.color)
     }
 }
 
