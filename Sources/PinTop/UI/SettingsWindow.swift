@@ -123,20 +123,8 @@ struct SettingsRootView: View {
 
             Divider()
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    PageHeader(page: nav.page)
-                    pageBody
-                }
-                .padding(.horizontal, 30)
-                .padding(.top, 34)
-                .padding(.bottom, 30)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .id(nav.page)
-                .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 8)), removal: .opacity))
-            }
-            .scrollIndicators(.automatic)
-            .background(Color(nsColor: .windowBackgroundColor))
+            pageArea
+                .background(Color(nsColor: .windowBackgroundColor))
         }
         .frame(minWidth: 820, maxWidth: .infinity, minHeight: 580, maxHeight: .infinity)
         .ignoresSafeArea()
@@ -146,6 +134,31 @@ struct SettingsRootView: View {
                 .environmentObject(nav)
                 .environmentObject(AppSettings.shared)
                 .environmentObject(PinManager.shared)
+        }
+    }
+
+    private var pageContent: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            PageHeader(page: nav.page)
+            pageBody
+        }
+        .padding(.horizontal, 30)
+        .padding(.top, 34)
+        .padding(.bottom, 30)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .id(nav.page)
+        .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 8)), removal: .opacity))
+    }
+
+    /// Snapshots skip the scroll view: on macOS 26 its content isn't drawn into images.
+    @ViewBuilder private var pageArea: some View {
+        if SnapshotMode.isActive {
+            pageContent
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .clipped()
+        } else {
+            ScrollView { pageContent }
+                .scrollIndicators(.automatic)
         }
     }
 
