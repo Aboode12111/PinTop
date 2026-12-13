@@ -248,6 +248,7 @@ final class OverlaySurfaceView: NSView {
         hoveringControls = controlsRect?.contains(p) ?? false
     }
 
+    override func mouseEntered(with event: NSEvent) { mouseMoved(with: event) }
     override func mouseExited(with event: NSEvent) { hoveringControls = false }
 
     func applyStyle(borderEnabled: Bool, color: NSColor, width: CGFloat, radius: CGFloat, badgeEnabled: Bool) {
