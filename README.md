@@ -27,8 +27,14 @@
 3. Open PinTop and allow the two permissions it asks for.
 
 > [!NOTE]
-> If macOS says it can't check PinTop, open **System Settings → Privacy & Security**
-> and click **Open Anyway**. You only need to do this once.
+> **See "PinTop" Not Opened?** macOS shows this for apps that aren't notarized by Apple.
+> PinTop is safe to open:
+>
+> 1. Click **Done**.
+> 2. Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** next to PinTop.
+> 3. Click **Open Anyway** again and enter your Mac password.
+>
+> You only need to do this once.
 
 ## Use
 

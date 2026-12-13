@@ -112,8 +112,9 @@ jobs:
           2. Drag **PinTop** onto the **Applications** folder.
           3. Open PinTop from Applications and follow the two permission steps.
 
-          **First time opening it?** If macOS says it can't check PinTop, open
+          **See "PinTop" Not Opened?** Click **Done**, then open
           **System Settings → Privacy & Security**, scroll down and click **Open Anyway**.
+          You only need to do this once.
 
           Works on macOS 14 Sonoma or later, on Apple silicon and Intel Macs.
           NOTES
