@@ -107,7 +107,7 @@ struct SettingsRootView: View {
             Sidebar()
                 .frame(width: 220)
                 .frame(maxHeight: .infinity)
-                .background(VisualEffectBackground(material: .sidebar))
+                .background(SidebarBackground())
 
             Divider()
 

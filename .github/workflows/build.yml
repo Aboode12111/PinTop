@@ -62,6 +62,22 @@ jobs:
       - name: Build app and disk image
         run: ./scripts/make-dmg.sh
 
+      - name: Settings screenshots
+        continue-on-error: true
+        run: |
+          mkdir -p snapshots
+          perl -e 'alarm 150; exec @ARGV' PinTop.app/Contents/MacOS/PinTop --snapshots "$PWD/snapshots" || true
+          ls -la snapshots
+
+      - name: Upload screenshots
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: snapshots/*.png
+          if-no-files-found: warn
+
       - name: Notarize
         if: env.MACOS_CERT_P12 != '' && env.APPLE_ID != ''
         run: |

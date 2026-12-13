@@ -5,8 +5,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let statusBar = StatusBarController()
     private var cancellables: Set<AnyCancellable> = []
     private var registeredShortcuts: [ShortcutAction: KeyShortcut] = [:]
+    private var snapshotRenderer: SnapshotRenderer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if let directory = SnapshotMode.outputDirectory {
+            let renderer = SnapshotRenderer(directory: directory)
+            snapshotRenderer = renderer
+            renderer.run()
+            return
+        }
         buildMainMenu()
 
         let hotKeys = HotKeyCenter.shared

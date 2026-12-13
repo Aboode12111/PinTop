@@ -121,8 +121,8 @@ enum AX {
 
 /// Permission checks and shortcuts into System Settings.
 enum Permissions {
-    static var hasAccessibility: Bool { AXIsProcessTrusted() }
-    static var hasScreenRecording: Bool { CGPreflightScreenCaptureAccess() }
+    static var hasAccessibility: Bool { SnapshotMode.isActive || AXIsProcessTrusted() }
+    static var hasScreenRecording: Bool { SnapshotMode.isActive || CGPreflightScreenCaptureAccess() }
     static var allGranted: Bool { hasAccessibility && hasScreenRecording }
 
     static func requestAccessibility() {

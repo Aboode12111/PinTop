@@ -182,6 +182,21 @@ final class PinManager: ObservableObject {
         pins[windowID]?.focusRealWindow()
     }
 
+    /// Sample windows for the README screenshots (snapshot mode only).
+    func loadDemoItems() {
+        func icon(_ path: String) -> NSImage? {
+            FileManager.default.fileExists(atPath: path) ? NSWorkspace.shared.icon(forFile: path) : nil
+        }
+        items = [
+            PinnedItem(id: 1, pid: 0, appName: "FaceTime", title: "Team Call",
+                       icon: icon("/System/Applications/FaceTime.app")),
+            PinnedItem(id: 2, pid: 0, appName: "Notes", title: "Launch Plan",
+                       icon: icon("/System/Applications/Notes.app")),
+            PinnedItem(id: 3, pid: 0, appName: "Safari", title: "Release Notes",
+                       icon: icon("/Applications/Safari.app"))
+        ]
+    }
+
     // MARK: Refresh
 
     func refreshAll() {
