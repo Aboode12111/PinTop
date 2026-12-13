@@ -1,0 +1,100 @@
+import AppKit
+import Combine
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private let statusBar = StatusBarController()
+    private var cancellables: Set<AnyCancellable> = []
+    private var registeredShortcuts: [ShortcutAction: KeyShortcut] = [:]
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        buildMainMenu()
+
+        let hotKeys = HotKeyCenter.shared
+        hotKeys.onAction = { action in
+            switch action {
+            case .togglePin: PinManager.shared.toggleFocusedWindow()
+            case .unpinAll: PinManager.shared.unpinAll()
+            case .toggleVisibility: PinManager.shared.toggleVisibility()
+            }
+        }
+        registeredShortcuts = AppSettings.shared.shortcuts
+        hotKeys.registerFromSettings()
+
+        AppSettings.shared.changed
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in self?.reregisterIfNeeded() }
+            .store(in: &cancellables)
+
+        PinManager.shared.start()
+        statusBar.start()
+
+        let settings = AppSettings.shared
+        if !Permissions.allGranted {
+            SettingsWindowController.shared.show(page: .permissions)
+        } else if !settings.hasSeenWelcome {
+            SettingsWindowController.shared.show(page: .shortcuts)
+        }
+        settings.hasSeenWelcome = true
+    }
+
+    /// Opening PinTop again (from Finder, Spotlight or Launchpad) shows Settings —
+    /// the way back in when the menu bar icon is hidden.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        SettingsWindowController.shared.show(page: .general)
+        return true
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        HotKeyCenter.shared.unregisterAll()
+        for item in PinManager.shared.items {
+            PinManager.shared.unpin(windowID: item.id, silent: true)
+        }
+    }
+
+    private func reregisterIfNeeded() {
+        let current = AppSettings.shared.shortcuts
+        guard current != registeredShortcuts else { return }
+        registeredShortcuts = current
+        HotKeyCenter.shared.registerFromSettings()
+    }
+
+    /// PinTop has no visible menu bar (it lives in the status bar), but a main menu
+    /// still powers ⌘W, ⌘Q, ⌘, and copy/paste in the Settings window.
+    private func buildMainMenu() {
+        let main = NSMenu()
+
+        let appItem = NSMenuItem()
+        let appMenu = NSMenu()
+        appMenu.addItem(withTitle: "About PinTop", action: #selector(showAbout), keyEquivalent: "").target = self
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Settings…", action: #selector(showSettings), keyEquivalent: ",").target = self
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Quit PinTop", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appItem.submenu = appMenu
+        main.addItem(appItem)
+
+        let editItem = NSMenuItem()
+        let edit = NSMenu(title: "Edit")
+        edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+        edit.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
+        edit.addItem(.separator())
+        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editItem.submenu = edit
+        main.addItem(editItem)
+
+        let windowItem = NSMenuItem()
+        let window = NSMenu(title: "Window")
+        window.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        window.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        windowItem.submenu = window
+        main.addItem(windowItem)
+
+        NSApp.mainMenu = main
+    }
+
+    @objc private func showSettings() { SettingsWindowController.shared.show(page: .general) }
+    @objc private func showAbout() { SettingsWindowController.shared.show(page: .about) }
+}

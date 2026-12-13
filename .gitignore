@@ -1,0 +1,6 @@
+.build/
+PinTop.app/
+dist/
+.swiftpm/
+*.xcodeproj/
+.DS_Store
