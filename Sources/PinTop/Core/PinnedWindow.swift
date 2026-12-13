@@ -43,6 +43,8 @@ final class PinnedWindow: NSObject, SCStreamOutput, SCStreamDelegate, OverlayDel
     /// While the real window is being brought forward, keep the copy out of the way
     /// so it can't catch the click that is being passed on.
     private var focusingUntil = Date.distantPast
+    /// Close, minimize and zoom buttons, relative to the window's top-left corner.
+    private var buttonFrames: [CGRect] = []
 
     private let observedNotifications: [String] = [
         kAXMovedNotification, kAXResizedNotification, kAXUIElementDestroyedNotification,
@@ -223,6 +225,31 @@ final class PinnedWindow: NSObject, SCStreamOutput, SCStreamDelegate, OverlayDel
             newMode = .mirror
         }
         setMode(newMode)
+        if newMode == .mirror { updateWindowControls() }
+    }
+
+    /// Draws the window's own buttons over macOS's "being shared" badge in the copy.
+    private func updateWindowControls() {
+        if buttonFrames.count != 3 { buttonFrames = AX.windowButtonFrames(of: element) }
+        panel.surfaceView.setWindowControls(badge: sharingBadgeFrame(), buttons: buttonFrames)
+    }
+
+    /// The small "being shared" badge macOS 26 puts where the window's buttons were,
+    /// relative to the window's top-left corner. It is its own little window.
+    private func sharingBadgeFrame() -> CGRect? {
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenAboveWindow], windowID) as? [[String: Any]] else {
+            return nil
+        }
+        for info in list {
+            guard (info[kCGWindowOwnerPID as String] as? pid_t) == pid,
+                  let boundsDict = info[kCGWindowBounds as String] as? NSDictionary,
+                  let r = CGRect(dictionaryRepresentation: boundsDict),
+                  r.width < 140, r.height < 40,
+                  lastAXFrame.contains(CGPoint(x: r.midX, y: r.midY)),
+                  r.minY - lastAXFrame.minY < 40 else { continue }
+            return r.offsetBy(dx: -lastAXFrame.minX, dy: -lastAXFrame.minY)
+        }
+        return nil
     }
 
     private func setMode(_ newMode: OverlayMode) {

@@ -83,6 +83,15 @@ enum AX {
         return CGRect(origin: point, size: size)
     }
 
+    /// Frames of the close, minimize and zoom buttons, relative to the window's top-left corner.
+    static func windowButtonFrames(of window: AXUIElement) -> [CGRect] {
+        guard let windowFrame = frame(of: window) else { return [] }
+        return [kAXCloseButtonAttribute, kAXMinimizeButtonAttribute, kAXZoomButtonAttribute].compactMap { attribute in
+            guard let button = element(window, attribute), let f = frame(of: button) else { return nil }
+            return f.offsetBy(dx: -windowFrame.minX, dy: -windowFrame.minY)
+        }
+    }
+
     static func setPosition(of window: AXUIElement, to point: CGPoint) {
         var p = point
         guard let value = AXValueCreate(.cgPoint, &p) else { return }
