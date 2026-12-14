@@ -5,6 +5,7 @@ struct PermissionsPage: View {
     @State private var accessibility = Permissions.hasAccessibility
     @State private var screen = Permissions.hasScreenRecording
     @State private var askedForScreen = false
+    @State private var askedForAccessibility = false
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     /// Only Accessibility is required; Screen Recording just makes pinning instant.
@@ -22,7 +23,10 @@ struct PermissionsPage: View {
                 why: "Lets PinTop find the window you're using, follow it when it moves, and bring it forward when you click.",
                 granted: accessibility,
                 actionTitle: "Allow Accessibility…",
-                action: { Permissions.requestAccessibility() },
+                action: {
+                    askedForAccessibility = true
+                    Permissions.requestAccessibility()
+                },
                 openSettings: { Permissions.openAccessibilitySettings() }
             )
 
@@ -42,7 +46,7 @@ struct PermissionsPage: View {
                 openSettings: { Permissions.openScreenRecordingSettings() }
             )
 
-            if askedForScreen && !screen {
+            if (askedForAccessibility && !accessibility) || (askedForScreen && !screen) {
                 HStack(spacing: 10) {
                     Image(systemName: "arrow.clockwise.circle.fill")
                         .font(.system(size: 20))
@@ -50,7 +54,7 @@ struct PermissionsPage: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Switched it on already?")
                             .font(.system(size: 12.5, weight: .semibold))
-                        Text("macOS applies Screen Recording after PinTop restarts.")
+                        Text("macOS may apply it only after PinTop restarts.")
                             .font(.system(size: 11.5))
                             .foregroundStyle(.secondary)
                     }
@@ -73,10 +77,14 @@ struct PermissionsPage: View {
         }
         .animation(.spring(response: 0.35, dampingFraction: 0.85), value: ready)
         .animation(.easeOut(duration: 0.2), value: askedForScreen)
+        .animation(.easeOut(duration: 0.2), value: askedForAccessibility)
         .onReceive(tick) { _ in
             let a = Permissions.hasAccessibility
             let s = Permissions.hasScreenRecording
-            if a != accessibility { accessibility = a }
+            if a != accessibility {
+                Log.debug("accessibility now \(a)")
+                accessibility = a
+            }
             if s != screen { screen = s }
         }
     }
