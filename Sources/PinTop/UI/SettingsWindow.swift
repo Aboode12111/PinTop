@@ -23,7 +23,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .shortcuts: return "Keys that pin windows from anywhere."
         case .appearance: return "How a pinned window looks while it floats."
         case .pinned: return "Everything that's on top right now."
-        case .permissions: return "Two switches in System Settings and you're set."
+        case .permissions: return "One switch in System Settings and you're set."
         case .about: return "A tiny tool that keeps windows on top."
         }
     }
