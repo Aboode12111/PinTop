@@ -38,6 +38,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let settings = AppSettings.shared
         if !Permissions.requiredGranted {
+            // A switch left on from an older version looks allowed but doesn't work.
+            // Clear it so the one the person turns on is for this version.
+            if !SnapshotMode.isActive { Permissions.clearStaleEntry(service: "Accessibility") }
             SettingsWindowController.shared.show(page: .permissions)
         } else if !settings.hasSeenWelcome {
             SettingsWindowController.shared.show(page: .shortcuts)

@@ -101,7 +101,7 @@ struct PermissionsPage: View {
                 Text(ready ? "You're all set" : "One step to go")
                     .font(.system(size: 15, weight: .semibold))
                 Text(!ready
-                     ? "Turn on PinTop under Accessibility below. It takes about 10 seconds."
+                     ? "Click Allow Accessibility, then switch PinTop on. After each update, macOS asks for this again."
                      : screen
                      ? "Click any window and press your pin shortcut."
                      : "Press your pin shortcut, then pick the window in macOS's picker.")
