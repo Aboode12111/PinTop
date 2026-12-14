@@ -24,6 +24,7 @@
 1. [Download **PinTop.dmg**](https://github.com/Aboode12111/PinTop/releases/latest/download/PinTop.dmg) and open it.
 2. Drag **PinTop** into the **Applications** folder.
 3. Open PinTop and turn on **Accessibility** when it asks.
+   After each update, macOS asks for this again: click **Allow Accessibility** and switch PinTop on.
 
 > [!NOTE]
 > **See "PinTop" Not Opened?** macOS shows this for apps that aren't notarized by Apple.
