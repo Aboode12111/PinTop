@@ -172,15 +172,7 @@ enum Mouse {
 
 /// Permission checks and shortcuts into System Settings.
 enum Permissions {
-    static var hasAccessibility: Bool {
-        if SnapshotMode.isActive || AXIsProcessTrusted() { return true }
-        // AXIsProcessTrusted can keep saying no until PinTop restarts. A real
-        // Accessibility request shows whether the switch is on right now.
-        var value: CFTypeRef?
-        let result = AXUIElementCopyAttributeValue(AXUIElementCreateSystemWide(),
-                                                   kAXFocusedApplicationAttribute as CFString, &value)
-        return result == .success
-    }
+    static var hasAccessibility: Bool { SnapshotMode.isActive || AXIsProcessTrusted() }
     /// Optional. With it, the shortcut pins the window you're using right away;
     /// without it, you choose the window in macOS's window picker.
     static var hasScreenRecording: Bool { SnapshotMode.isActive || CGPreflightScreenCaptureAccess() }
