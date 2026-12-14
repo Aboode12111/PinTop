@@ -180,14 +180,37 @@ enum Permissions {
     static var requiredGranted: Bool { hasAccessibility }
 
     static func requestAccessibility() {
+        // After an update, the switch in System Settings still shows PinTop as
+        // allowed, but macOS doesn't apply it to the new version. Clear PinTop's
+        // own entry first so macOS asks again and the switch really works.
+        clearStaleEntry(service: "Accessibility")
         let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
         _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
         openAccessibilitySettings()
     }
 
     static func requestScreenRecording() {
+        clearStaleEntry(service: "ScreenCapture")
         if !CGRequestScreenCaptureAccess() {
             openScreenRecordingSettings()
+        }
+    }
+
+    /// Removes PinTop's own row for one permission in System Settings (same as
+    /// selecting PinTop there and clicking the minus button). Only ever touches PinTop.
+    static func clearStaleEntry(service: String) {
+        guard let bundleID = Bundle.main.bundleIdentifier else { return }
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
+        task.arguments = ["reset", service, bundleID]
+        task.standardOutput = FileHandle.nullDevice
+        task.standardError = FileHandle.nullDevice
+        do {
+            try task.run()
+            task.waitUntilExit()
+            Log.debug("cleared \(service) entry: exit \(task.terminationStatus)")
+        } catch {
+            Log.debug("couldn't clear \(service) entry: \(error)")
         }
     }
 
