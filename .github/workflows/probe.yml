@@ -1,0 +1,47 @@
+name: Probe
+
+on:
+  push:
+    branches: [probe-raise]
+
+jobs:
+  tcc:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build PinTop
+        run: ./build.sh
+      - name: After an update - old switch on, but for another version
+        run: |
+          DB="/Library/Application Support/com.apple.TCC/TCC.db"
+          # A requirement the new build can't meet, like a grant made for an older build.
+          csreq -r '=identifier "app.pintop.PinTop" and anchor apple' -b /tmp/old.req
+          HEX=$(xxd -p /tmp/old.req | tr -d '\n')
+          sudo sqlite3 "$DB" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, csreq, flags, last_modified) VALUES ('kTCCServiceAccessibility','app.pintop.PinTop',0,2,4,1,X'$HEX',0,CAST(strftime('%s','now') AS INTEGER));"
+          sudo killall tccd || true; sleep 2
+          echo "== before opening PinTop:"; sudo sqlite3 "$DB" "SELECT service, client, auth_value, length(csreq) FROM access WHERE client='app.pintop.PinTop';"
+          open --env PINTOP_DEBUG=1 --stdout /tmp/pintop.log --stderr /tmp/pintop.log "$PWD/PinTop.app"
+          sleep 5
+          mkdir -p /tmp/shots; screencapture -x /tmp/shots/1-permissions-page.png
+          echo "== PinTop log:"; cat /tmp/pintop.log
+          echo "== after opening PinTop (empty = old entry cleared):"; sudo sqlite3 "$DB" "SELECT service, client, auth_value FROM access WHERE client='app.pintop.PinTop';"
+      - name: Person switches PinTop on again
+        run: |
+          DB="/Library/Application Support/com.apple.TCC/TCC.db"
+          sudo sqlite3 "$DB" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, flags, last_modified) VALUES ('kTCCServiceAccessibility','app.pintop.PinTop',0,2,4,1,0,CAST(strftime('%s','now') AS INTEGER));"
+          sudo killall tccd || true
+          sleep 5
+          screencapture -x /tmp/shots/2-after-switching-on.png
+          echo "== PinTop log:"; cat /tmp/pintop.log
+          echo "== reopen PinTop:"
+          pkill -x PinTop; sleep 1
+          open --env PINTOP_DEBUG=1 --stdout /tmp/pintop2.log --stderr /tmp/pintop2.log "$PWD/PinTop.app"
+          sleep 4; cat /tmp/pintop2.log
+          screencapture -x /tmp/shots/3-reopened.png
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tcc-shots
+          path: /tmp/shots/*.png
