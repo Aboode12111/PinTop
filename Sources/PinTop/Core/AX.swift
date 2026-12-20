@@ -68,6 +68,10 @@ enum AX {
         bool(window, kAXMinimizedAttribute) ?? false
     }
 
+    static func isFullScreen(_ window: AXUIElement) -> Bool {
+        bool(window, "AXFullScreen") ?? false
+    }
+
     /// Frame in Accessibility coordinates (origin at the top-left of the main display).
     static func frame(of window: AXUIElement) -> CGRect? {
         var posValue: CFTypeRef?

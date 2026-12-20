@@ -152,6 +152,7 @@ final class PinnedWindow: NSObject, SCStreamOutput, SCStreamDelegate, OverlayDel
     func stop() {
         guard !stopped else { return }
         stopped = true
+        Log.debug("window \(windowID) now unpinned")
         settleWork?.cancel()
         resizeWork?.cancel()
         removeObserver()
@@ -215,7 +216,8 @@ final class PinnedWindow: NSObject, SCStreamOutput, SCStreamDelegate, OverlayDel
         let isFocused = frontmostPID == pid && AX.focusedWindow(of: pid).flatMap(AX.windowID(of:)) == windowID
 
         let newMode: OverlayMode
-        if allHidden || appHidden || AX.isMinimized(element) {
+        if allHidden || appHidden || AX.isMinimized(element) || AX.isFullScreen(element) {
+            // A full-screen window has a Space of its own; a copy of it would cover everything.
             newMode = .hidden
         } else if !onThisSpace && !settings.followAcrossSpaces {
             newMode = .hidden
@@ -257,6 +259,7 @@ final class PinnedWindow: NSObject, SCStreamOutput, SCStreamDelegate, OverlayDel
         if newMode != mode || newMode == .mirror {
             panel.apply(mode: newMode, opacity: opacity)
         }
+        if newMode != mode { Log.debug("window \(windowID) now \(newMode)") }
         mode = newMode
         wantsCapture = newMode == .mirror
         updateCapture()
