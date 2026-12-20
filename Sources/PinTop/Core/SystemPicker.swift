@@ -15,6 +15,10 @@ final class SystemPicker: NSObject, SCContentSharingPickerObserver {
         let picker = SCContentSharingPicker.shared
         if !observing {
             picker.add(self)
+            // macOS lets an app share only one window through its picker unless the
+            // app raises this; with the default, a second pin showed macOS's
+            // "Currently Sharing" panel instead of the picker.
+            picker.maximumStreamCount = 100
             observing = true
         }
         var config = SCContentSharingPickerConfiguration()

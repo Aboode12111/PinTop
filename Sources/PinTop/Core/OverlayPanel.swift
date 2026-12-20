@@ -16,7 +16,10 @@ protocol OverlayDelegate: AnyObject {
     func overlayClicked(at point: NSPoint)
     /// The copy's content was dragged: bring the real window forward, nothing else.
     func overlayActivated()
-    func overlayDragged(by delta: CGSize)
+    /// Dragging the copy by its title bar: began, moved (total distance since the
+    /// mouse went down, AppKit units), ended.
+    func overlayDragBegan()
+    func overlayDragged(by total: CGSize)
     func overlayDragEnded()
     func overlayRequestsUnpin()
     func overlayMenu() -> NSMenu
@@ -302,26 +305,32 @@ final class OverlaySurfaceView: NSView {
         let p = convert(event.locationInWindow, from: nil)
         didDrag = false
         downInTitleBar = p.y >= bounds.maxY - OverlaySurfaceView.titleBarHeight
-        dragStart = NSEvent.mouseLocation
+        dragStart = window?.convertPoint(toScreen: event.locationInWindow) ?? NSEvent.mouseLocation
     }
 
     override func mouseDragged(with event: NSEvent) {
         guard let start = dragStart else { return }
         let now = NSEvent.mouseLocation
-        let delta = CGSize(width: now.x - start.x, height: now.y - start.y)
-        guard didDrag || abs(delta.width) > 3 || abs(delta.height) > 3 else { return }
-        didDrag = true
+        let total = CGSize(width: now.x - start.x, height: now.y - start.y)
+        guard didDrag || abs(total.width) > 3 || abs(total.height) > 3 else { return }
+        if !didDrag {
+            didDrag = true
+            if downInTitleBar { delegate?.overlayDragBegan() }
+        }
         guard downInTitleBar else { return }
-        dragStart = now
-        delegate?.overlayDragged(by: delta)
+        // Always measured from where the drag started, so the window stays exactly
+        // under the pointer however many small moves there are.
+        delegate?.overlayDragged(by: total)
     }
 
     override func mouseUp(with event: NSEvent) {
         defer { dragStart = nil; didDrag = false }
-        guard dragStart != nil else { return }
+        guard let start = dragStart else { return }
         if !didDrag {
             delegate?.overlayClicked(at: NSEvent.mouseLocation)
         } else if downInTitleBar {
+            let now = NSEvent.mouseLocation
+            delegate?.overlayDragged(by: CGSize(width: now.x - start.x, height: now.y - start.y))
             delegate?.overlayDragEnded()
         } else {
             delegate?.overlayActivated()

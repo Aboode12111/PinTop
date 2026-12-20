@@ -45,6 +45,8 @@ final class PinnedWindow: NSObject, SCStreamOutput, SCStreamDelegate, OverlayDel
     private var focusingUntil = Date.distantPast
     /// Close, minimize and zoom buttons, relative to the window's top-left corner.
     private var buttonFrames: [CGRect] = []
+    /// Where the real window was when a drag of the copy began.
+    private var dragOrigin: CGPoint?
 
     private let observedNotifications: [String] = [
         kAXMovedNotification, kAXResizedNotification, kAXUIElementDestroyedNotification,
@@ -411,7 +413,10 @@ final class PinnedWindow: NSObject, SCStreamOutput, SCStreamDelegate, OverlayDel
             // Only the current stream matters; a paused one may report its stop late.
             guard let self, !self.stopped, stream === self.stream else { return }
             Log.debug("stream of window \(self.windowID) stopped: \(error)")
-            self.onGone?(self)
+            // "Stop Sharing" in macOS's menu ends the pin; anything else means the
+            // window went away.
+            let stoppedByPerson = (error as NSError).code == SCStreamError.Code.userStopped.rawValue
+            PinManager.shared.unpin(windowID: self.windowID, reason: stoppedByPerson ? "Unpinned" : "Window closed")
         }
     }
 
@@ -421,18 +426,26 @@ final class PinnedWindow: NSObject, SCStreamOutput, SCStreamDelegate, OverlayDel
 
     func overlayActivated() { focusRealWindow() }
 
-    func overlayDragged(by delta: CGSize) {
-        var frame = panel.frame
-        frame.origin.x += delta.width
-        frame.origin.y += delta.height
-        panel.setFrame(frame, display: true)
-        // AppKit's y grows upward, Accessibility's grows downward.
-        let newAXOrigin = CGPoint(x: lastAXFrame.minX + delta.width, y: lastAXFrame.minY - delta.height)
-        lastAXFrame.origin = newAXOrigin
-        AX.setPosition(of: element, to: newAXOrigin)
+    func overlayDragBegan() {
+        syncFrame()
+        dragOrigin = lastAXFrame.origin
     }
 
-    func overlayDragEnded() { PinManager.shared.refreshAll() }
+    func overlayDragged(by total: CGSize) {
+        guard let origin = dragOrigin else { return }
+        // AppKit's y grows upward, Accessibility's grows downward.
+        let newOrigin = CGPoint(x: origin.x + total.width, y: origin.y - total.height)
+        guard newOrigin != lastAXFrame.origin else { return }
+        lastAXFrame.origin = newOrigin
+        panel.setFrame(AX.cocoaRect(fromAX: lastAXFrame), display: true)
+        AX.setPosition(of: element, to: newOrigin)
+    }
+
+    func overlayDragEnded() {
+        dragOrigin = nil
+        Log.debug("window \(windowID) dragged to \(AX.frame(of: element).map { "\($0.origin)" } ?? "?")")
+        PinManager.shared.refreshAll()
+    }
 
     func overlayRequestsUnpin() { PinManager.shared.unpin(windowID: windowID) }
 
