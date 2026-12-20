@@ -77,7 +77,8 @@ macOS 14 Sonoma or later, on an Apple silicon or Intel Mac.
 PinTop works entirely on your Mac. It never saves or sends what it shows.
 It needs **Accessibility** to follow the pinned window when it moves.
 **Screen Recording** is optional: it only lets the shortcut pin a window
-without the macOS picker.
+without the macOS picker. With it on, macOS sometimes asks you to confirm;
+click **Allow**.
 
 ---
 
