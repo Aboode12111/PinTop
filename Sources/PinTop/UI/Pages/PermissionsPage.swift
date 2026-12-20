@@ -6,10 +6,26 @@ struct PermissionsPage: View {
     @State private var screen = Permissions.hasScreenRecording
     @State private var askedForScreen = false
     @State private var askedForAccessibility = false
+    @ObservedObject private var watcher = AccessibilityWatcher.shared
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     /// Only Accessibility is required; Screen Recording just makes pinning instant.
     private var ready: Bool { accessibility }
+
+    /// What to tell someone who switched a permission on but PinTop can't use it yet.
+    private var restartHint: (title: String, detail: String)? {
+        if watcher.needsRestart && !accessibility {
+            return ("Accessibility is on", "Restart PinTop to start using it.")
+        }
+        if askedForAccessibility && !accessibility {
+            return ("Switched it on already?",
+                    "PinTop notices in a few seconds. If it still says Needed, select PinTop in the list, click the minus button, then click Allow Accessibility again.")
+        }
+        if askedForScreen && !screen {
+            return ("Switched it on already?", "macOS applies Screen Recording after PinTop restarts.")
+        }
+        return nil
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -46,20 +62,21 @@ struct PermissionsPage: View {
                 openSettings: { Permissions.openScreenRecordingSettings() }
             )
 
-            if (askedForAccessibility && !accessibility) || (askedForScreen && !screen) {
+            if let hint = restartHint {
                 HStack(spacing: 10) {
                     Image(systemName: "arrow.clockwise.circle.fill")
                         .font(.system(size: 20))
                         .foregroundStyle(.orange)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Switched it on already?")
+                        Text(hint.title)
                             .font(.system(size: 12.5, weight: .semibold))
-                        Text("macOS may apply it only after PinTop restarts.")
+                        Text(hint.detail)
                             .font(.system(size: 11.5))
                             .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer()
-                    Button("Restart PinTop") { Permissions.relaunch() }
+                    Button("Restart PinTop") { watcher.restartNow() }
                 }
                 .padding(12)
                 .background(Color.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -78,6 +95,7 @@ struct PermissionsPage: View {
         .animation(.spring(response: 0.35, dampingFraction: 0.85), value: ready)
         .animation(.easeOut(duration: 0.2), value: askedForScreen)
         .animation(.easeOut(duration: 0.2), value: askedForAccessibility)
+        .animation(.easeOut(duration: 0.2), value: watcher.needsRestart)
         .onReceive(tick) { _ in
             let a = Permissions.hasAccessibility
             let s = Permissions.hasScreenRecording

@@ -32,20 +32,57 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .sink { [weak self] in self?.reregisterIfNeeded() }
             .store(in: &cancellables)
 
-        Log.debug("launched: accessibility \(Permissions.hasAccessibility), screen recording \(Permissions.hasScreenRecording)")
+        Log.debug("launched: accessibility \(Permissions.hasAccessibility), screen recording \(Permissions.hasScreenRecording), build \(Permissions.buildIdentity.prefix(12)), at \(Bundle.main.bundlePath)")
+        let restartedForAccessibility = AccessibilityWatcher.consumeRestartFlag()
         PinManager.shared.start()
         statusBar.start()
 
         let settings = AppSettings.shared
+        let runningFromDownload = !SnapshotMode.isActive && Self.isRunningFromDownload
+        if runningFromDownload, askToOpenFromApplications() {
+            NSApp.terminate(nil)
+            return
+        }
         if !Permissions.requiredGranted {
-            // A switch left on from an older version looks allowed but doesn't work.
-            // Clear it so the one the person turns on is for this version.
-            if !SnapshotMode.isActive { Permissions.clearStaleEntry(service: "Accessibility") }
+            if !SnapshotMode.isActive {
+                // A switch left on from an older version looks allowed but doesn't
+                // work. Clear it (once per version) so the one the person turns on is
+                // for this version. A copy on the disk image leaves it alone: it
+                // could belong to the copy in Applications.
+                if !runningFromDownload {
+                    Permissions.clearStaleEntryOncePerBuild(service: "Accessibility")
+                }
+                AccessibilityWatcher.shared.start()
+            }
             SettingsWindowController.shared.show(page: .permissions)
+        } else if restartedForAccessibility {
+            SettingsWindowController.shared.show(page: .permissions)
+            HUD.shared.show(symbol: "checkmark.circle.fill", title: "PinTop is ready",
+                            subtitle: "Accessibility is on", tint: .systemGreen)
         } else if !settings.hasSeenWelcome {
             SettingsWindowController.shared.show(page: .shortcuts)
         }
         settings.hasSeenWelcome = true
+    }
+
+    /// Opened straight from the disk image (or from Downloads, which macOS runs
+    /// from a hidden temporary place): permissions don't stick reliably there.
+    static var isRunningFromDownload: Bool {
+        let url = Bundle.main.bundleURL
+        if url.path.contains("/AppTranslocation/") { return true }
+        return (try? url.resourceValues(forKeys: [.volumeIsReadOnlyKey]))?.volumeIsReadOnly == true
+    }
+
+    /// Returns true when the person chooses to quit and open PinTop from Applications.
+    private func askToOpenFromApplications() -> Bool {
+        Log.debug("running from the download")
+        let alert = NSAlert()
+        alert.messageText = "Open PinTop from Applications"
+        alert.informativeText = "PinTop is running straight from the download, so macOS may not keep its permissions. Drag PinTop into your Applications folder, then open it from there."
+        alert.addButton(withTitle: "Quit PinTop")
+        alert.addButton(withTitle: "Keep Using It Here")
+        NSApp.activate(ignoringOtherApps: true)
+        return alert.runModal() == .alertFirstButtonReturn
     }
 
     /// Opening PinTop again (from Finder, Spotlight or Launchpad) shows Settings —

@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import Security
 
 /// Private but long-stable call used by most macOS window managers to map an
 /// Accessibility window element to its window-server ID.
@@ -180,26 +181,80 @@ enum Permissions {
     static var requiredGranted: Bool { hasAccessibility }
 
     static func requestAccessibility() {
-        // After an update, the switch in System Settings still shows PinTop as
-        // allowed, but macOS doesn't apply it to the new version. Clear PinTop's
-        // own entry first so macOS asks again and the switch really works.
-        clearStaleEntry(service: "Accessibility")
+        lastAccessibilityRequest = Date()
+        // After an update, the switch in System Settings can still show PinTop as
+        // allowed while macOS doesn't apply it to the new version. Clear that old
+        // entry, once per version, so the switch the person turns on really works.
+        // Never more than once: it would also wipe a switch they just turned on.
+        clearStaleEntryOncePerBuild(service: "Accessibility")
         let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
         _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
         openAccessibilitySettings()
     }
 
     static func requestScreenRecording() {
-        clearStaleEntry(service: "ScreenCapture")
+        clearStaleEntryOncePerBuild(service: "ScreenCapture")
         if !CGRequestScreenCaptureAccess() {
             openScreenRecordingSettings()
         }
     }
 
+    /// When PinTop last asked for Accessibility (or started without it).
+    static var lastAccessibilityRequest = Date.distantPast
+
+    static let accessibilityCheckFlag = "--accessibility-check"
+
+    /// Whether a fresh start of PinTop would be allowed to use Accessibility.
+    /// Runs PinTop's own program briefly with `accessibilityCheckFlag` (see main.swift).
+    static func accessibilityOnInFreshProcess() -> Bool {
+        guard let url = Bundle.main.executableURL else { return false }
+        let task = Process()
+        task.executableURL = url
+        task.arguments = [accessibilityCheckFlag]
+        task.standardOutput = FileHandle.nullDevice
+        task.standardError = FileHandle.nullDevice
+        do { try task.run() } catch { return false }
+        task.waitUntilExit()
+        return task.terminationReason == .exit && task.terminationStatus == 0
+    }
+
+    /// Identifies this exact build of PinTop: macOS ties permissions to it.
+    static let buildIdentity: String = {
+        var code: SecCode?
+        var staticCode: SecStaticCode?
+        var info: CFDictionary?
+        if SecCodeCopySelf(SecCSFlags(), &code) == errSecSuccess, let code,
+           SecCodeCopyStaticCode(code, SecCSFlags(), &staticCode) == errSecSuccess, let staticCode,
+           SecCodeCopySigningInformation(staticCode, SecCSFlags(), &info) == errSecSuccess,
+           let values = info as? [String: Any],
+           let unique = values[kSecCodeInfoUnique as String] as? Data {
+            return unique.map { String(format: "%02x", $0) }.joined()
+        }
+        let bundle = Bundle.main.infoDictionary ?? [:]
+        let version = bundle["CFBundleShortVersionString"] as? String ?? "?"
+        let build = bundle["CFBundleVersion"] as? String ?? "?"
+        var modified = 0
+        if let path = Bundle.main.executablePath,
+           let date = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date {
+            modified = Int(date.timeIntervalSince1970)
+        }
+        return "\(version)-\(build)-\(modified)"
+    }()
+
+    /// Clears PinTop's entry for one permission, at most once for each build of PinTop.
+    static func clearStaleEntryOncePerBuild(service: String) {
+        let key = "clearedPermissionFor.\(service)"
+        guard UserDefaults.standard.string(forKey: key) != buildIdentity else { return }
+        if clearStaleEntry(service: service) {
+            UserDefaults.standard.set(buildIdentity, forKey: key)
+        }
+    }
+
     /// Removes PinTop's own row for one permission in System Settings (same as
     /// selecting PinTop there and clicking the minus button). Only ever touches PinTop.
-    static func clearStaleEntry(service: String) {
-        guard let bundleID = Bundle.main.bundleIdentifier else { return }
+    @discardableResult
+    static func clearStaleEntry(service: String) -> Bool {
+        guard let bundleID = Bundle.main.bundleIdentifier else { return false }
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
         task.arguments = ["reset", service, bundleID]
@@ -209,8 +264,10 @@ enum Permissions {
             try task.run()
             task.waitUntilExit()
             Log.debug("cleared \(service) entry: exit \(task.terminationStatus)")
+            return task.terminationStatus == 0
         } catch {
             Log.debug("couldn't clear \(service) entry: \(error)")
+            return false
         }
     }
 
@@ -226,13 +283,27 @@ enum Permissions {
         if let url = URL(string: string) { NSWorkspace.shared.open(url) }
     }
 
-    /// macOS only applies a new Screen Recording grant after the app restarts.
+    /// Quits PinTop and opens it again once it has quit: macOS sometimes applies a
+    /// new permission only to a fresh start.
     static func relaunch() {
-        let path = Bundle.main.bundleURL.path
+        var openArguments: [String] = []
+        if let file = Log.file { openArguments += ["--env", "PINTOP_DEBUG=\(file)"] }
+        openArguments.append(Bundle.main.bundleURL.path)
+        let script = """
+        pid=$1; shift; i=0
+        while /bin/kill -0 "$pid" 2>/dev/null && [ $i -lt 100 ]; do /bin/sleep 0.1; i=$((i+1)); done
+        exec /usr/bin/open "$@"
+        """
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/bin/sh")
-        task.arguments = ["-c", "sleep 0.6; /usr/bin/open \"$0\"", path]
-        try? task.run()
+        task.arguments = ["-c", script, "sh", String(ProcessInfo.processInfo.processIdentifier)] + openArguments
+        do {
+            try task.run()
+        } catch {
+            Log.debug("couldn't restart: \(error)")
+            return
+        }
+        Log.debug("restarting")
         NSApp.terminate(nil)
     }
 }
