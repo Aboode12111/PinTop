@@ -28,6 +28,9 @@ final class PinManager: ObservableObject {
     private var observers: [NSObjectProtocol] = []
     private var cancellables: Set<AnyCancellable> = []
     private var pending: Set<CGWindowID> = []
+    /// Windows pinned through macOS's window picker.
+    private var picked: Set<CGWindowID> = []
+    var hasPickedWindows: Bool { !picked.isEmpty }
     private var lastFrameRate = AppSettings.shared.frameRate
 
     private init() {}
@@ -119,6 +122,7 @@ final class PinManager: ObservableObject {
             guard let self else { return }
             let target = SystemPicker.window(for: filter)
             Log.debug("picked window: \(target.map { "\($0.id) pid \($0.pid)" } ?? "not found")")
+            defer { SystemPicker.shared.turnOffIfUnused() }
             guard let target, let element = AX.findWindow(pid: target.pid, windowID: target.id) else {
                 HUD.shared.show(symbol: "exclamationmark.triangle.fill", title: "Couldn't reach that window",
                                 subtitle: "Try picking it again", tint: .systemOrange)
@@ -156,6 +160,7 @@ final class PinManager: ObservableObject {
         pinned.onTitleChange = { [weak self] in self?.publish() }
         pins[windowID] = pinned
         order.append(windowID)
+        if pickedFilter != nil { picked.insert(windowID) }
         publish()
 
         pinned.start(pickedFilter: pickedFilter) { [weak self] error in
@@ -179,6 +184,7 @@ final class PinManager: ObservableObject {
         order.removeAll { $0 == windowID }
         pending.remove(windowID)
         pinned.stop()
+        if picked.remove(windowID) != nil { SystemPicker.shared.turnOffIfUnused() }
         publish()
         if !silent {
             HUD.shared.show(icon: pinned.appIcon, symbol: "pin.slash.fill", title: reason ?? "Unpinned", subtitle: pinned.displayTitle, tint: .systemGray)

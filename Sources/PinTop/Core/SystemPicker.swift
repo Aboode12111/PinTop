@@ -33,6 +33,17 @@ final class SystemPicker: NSObject, SCContentSharingPickerObserver {
         Log.debug("system picker presented")
     }
 
+    /// While the picker is on, macOS shows a screen-sharing button in the menu bar.
+    /// Turn it off once no window pinned through it is left.
+    func turnOffIfUnused() {
+        guard onPick == nil, !PinManager.shared.hasPickedWindows else { return }
+        let picker = SCContentSharingPicker.shared
+        if picker.isActive {
+            picker.isActive = false
+            Log.debug("system picker off")
+        }
+    }
+
     /// The real window behind a picked filter.
     static func window(for filter: SCContentFilter) -> (id: CGWindowID, pid: pid_t)? {
         if #available(macOS 15.2, *),
@@ -72,13 +83,17 @@ final class SystemPicker: NSObject, SCContentSharingPickerObserver {
 
     func contentSharingPicker(_ picker: SCContentSharingPicker, didCancelFor stream: SCStream?) {
         Log.debug("picker cancelled")
-        DispatchQueue.main.async { self.onPick = nil }
+        DispatchQueue.main.async {
+            self.onPick = nil
+            self.turnOffIfUnused()
+        }
     }
 
     func contentSharingPickerStartDidFailWithError(_ error: Error) {
         Log.debug("picker failed: \(error)")
         DispatchQueue.main.async {
             self.onPick = nil
+            self.turnOffIfUnused()
             HUD.shared.show(symbol: "exclamationmark.triangle.fill", title: "Couldn't open the window picker",
                             subtitle: error.localizedDescription, tint: .systemRed)
         }
