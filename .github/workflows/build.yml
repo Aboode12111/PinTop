@@ -3,7 +3,6 @@ name: Build
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   pull_request:
   release:
     types: [published]
@@ -12,8 +11,8 @@ on:
 permissions:
   contents: write
 
-# Publishing a release on github.com starts two runs for the same tag
-# (the tag push and the release); run them one after the other.
+# A release is built once, when it is published on github.com (no separate
+# tag build). Runs for the same branch or tag wait for each other.
 concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: false
