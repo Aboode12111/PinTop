@@ -1,0 +1,50 @@
+name: Probe
+
+on:
+  push:
+    branches: [probe-raise]
+
+jobs:
+  e2e:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build PinTop and the test
+        run: |
+          ./build.sh
+          swiftc -O .github/e2e/e2e-full.swift -o /tmp/e2e-full
+          system_profiler SPDisplaysDataType | grep -i resolution || true
+      - name: Install like a person - disk image, drag to Applications
+        run: |
+          hdiutil create -quiet -srcfolder PinTop.app -volname PinTop -format UDZO /tmp/PinTop.dmg
+          hdiutil attach -nobrowse -quiet /tmp/PinTop.dmg
+          cp -R /Volumes/PinTop/PinTop.app /Applications/
+          hdiutil detach -quiet /Volumes/PinTop
+          ls -la /Applications/PinTop.app/Contents/MacOS
+      - name: Switch on Accessibility for PinTop
+        run: |
+          DB="/Library/Application Support/com.apple.TCC/TCC.db"
+          for S in kTCCServiceAccessibility kTCCServicePostEvent; do
+            sudo sqlite3 "$DB" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, flags, last_modified) VALUES ('$S','app.pintop.PinTop',0,2,4,1,0,CAST(strftime('%s','now') AS INTEGER));"
+          done
+          sudo killall tccd || true; sleep 2
+      - name: Phase 1 - Accessibility only (macOS's window picker)
+        run: /tmp/e2e-full /Applications/PinTop.app picker
+      - name: Leave Screen Recording on, as an older PinTop may have
+        if: always()
+        run: |
+          DB="/Library/Application Support/com.apple.TCC/TCC.db"
+          sudo sqlite3 "$DB" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, flags, last_modified) VALUES ('kTCCServiceScreenCapture','app.pintop.PinTop',0,2,4,1,0,CAST(strftime('%s','now') AS INTEGER));"
+          sudo killall tccd || true; sleep 2
+      - name: Phase 2 - Screen Recording left on from an older version
+        if: always()
+        run: /tmp/e2e-full /Applications/PinTop.app leftover
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-full
+          path: |
+            /tmp/e2e/*.png
+            /tmp/e2e/*.log
