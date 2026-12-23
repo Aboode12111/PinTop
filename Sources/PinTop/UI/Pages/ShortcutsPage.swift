@@ -54,10 +54,12 @@ struct ShortcutsPage: View {
             VStack(spacing: 3) {
                 Text("Your pin key")
                     .font(.system(size: 14, weight: .semibold))
-                Text("Press it, then pick the window in macOS's picker. That window now floats above everything else.")
+                Text("Press it, then pick a window in macOS's picker. It stays above everything else.")
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 24)
             }
         }
         .frame(maxWidth: .infinity)
