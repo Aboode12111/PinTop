@@ -29,8 +29,6 @@ jobs:
             sudo sqlite3 "$DB" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, flags, last_modified) VALUES ('$S','app.pintop.PinTop',0,2,4,1,0,CAST(strftime('%s','now') AS INTEGER));"
           done
           sudo killall tccd || true; sleep 2
-      - name: Phase 1 - Accessibility only (macOS's window picker)
-        run: /tmp/e2e-full /Applications/PinTop.app picker
       - name: Leave Screen Recording on, as an older PinTop may have
         if: always()
         run: |

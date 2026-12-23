@@ -475,7 +475,9 @@ if !leftover {
     step("16. Menu bar: Choose a Window to Pin…")
     sh("open -a TextEdit \(dir)/doc2.txt"); wait(2.5)
     let te2 = pid("com.apple.TextEdit") ?? 0
+    if let d2 = windows(te2).first(where: { title($0).contains("doc2") }) { setFrame(d2, doc2Frame); wait(0.8) }
     let f2 = windows(te2).first { title($0).contains("doc2") }.flatMap(frame) ?? .zero
+    print("   doc2 at \(f2)")
     if let item = statusItem {
         markLog()
         click(CGPoint(x: item.bounds.midX, y: item.bounds.midY)); wait(0.8)
