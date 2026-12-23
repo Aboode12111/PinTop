@@ -3,16 +3,14 @@ import SwiftUI
 
 struct PermissionsPage: View {
     @State private var accessibility = Permissions.hasAccessibility
-    @State private var screen = Permissions.hasScreenRecording
-    @State private var askedForScreen = false
     @State private var askedForAccessibility = false
     @ObservedObject private var watcher = AccessibilityWatcher.shared
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
-    /// Only Accessibility is required; Screen Recording just makes pinning instant.
+    /// Accessibility is the only permission PinTop needs.
     private var ready: Bool { accessibility }
 
-    /// What to tell someone who switched a permission on but PinTop can't use it yet.
+    /// What to tell someone who switched Accessibility on but PinTop can't use it yet.
     private var restartHint: (title: String, detail: String)? {
         if watcher.needsRestart && !accessibility {
             return ("Accessibility is on", "Restart PinTop to start using it.")
@@ -20,9 +18,6 @@ struct PermissionsPage: View {
         if askedForAccessibility && !accessibility {
             return ("Switched it on already?",
                     "PinTop notices in a few seconds. If it still says Needed, select PinTop in the list, click the minus button, then click Allow Accessibility again.")
-        }
-        if askedForScreen && !screen {
-            return ("Switched it on already?", "macOS applies Screen Recording after PinTop restarts.")
         }
         return nil
     }
@@ -44,22 +39,6 @@ struct PermissionsPage: View {
                     Permissions.requestAccessibility()
                 },
                 openSettings: { Permissions.openAccessibilitySettings() }
-            )
-
-            PermissionCard(
-                label: "Optional",
-                symbol: "rectangle.dashed.badge.record",
-                color: .pink,
-                title: "Screen Recording",
-                why: "Lets the shortcut pin the window you're using right away. Without it, you choose the window in macOS's own window picker each time. Nothing is ever saved or sent anywhere.",
-                granted: screen,
-                optional: true,
-                actionTitle: "Allow Screen Recording…",
-                action: {
-                    askedForScreen = true
-                    Permissions.requestScreenRecording()
-                },
-                openSettings: { Permissions.openScreenRecordingSettings() }
             )
 
             if let hint = restartHint {
@@ -85,7 +64,7 @@ struct PermissionsPage: View {
 
             HStack(alignment: .top, spacing: 8) {
                 Image(systemName: "hand.raised.fill").foregroundStyle(.secondary)
-                Text("PinTop runs fully on your Mac. It has no network code and never stores what it shows.")
+                Text("PinTop doesn't need Screen Recording: you choose each window in macOS's own window picker. It runs fully on your Mac, has no network code and never stores what it shows.")
                     .font(.system(size: 11.5))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -93,17 +72,14 @@ struct PermissionsPage: View {
             .padding(.top, 4)
         }
         .animation(.spring(response: 0.35, dampingFraction: 0.85), value: ready)
-        .animation(.easeOut(duration: 0.2), value: askedForScreen)
         .animation(.easeOut(duration: 0.2), value: askedForAccessibility)
         .animation(.easeOut(duration: 0.2), value: watcher.needsRestart)
         .onReceive(tick) { _ in
             let a = Permissions.hasAccessibility
-            let s = Permissions.hasScreenRecording
             if a != accessibility {
                 Log.debug("accessibility now \(a)")
                 accessibility = a
             }
-            if s != screen { screen = s }
         }
     }
 
@@ -128,8 +104,6 @@ struct PermissionsPage: View {
                     .font(.system(size: 15, weight: .semibold))
                 Text(!ready
                      ? "Click Allow Accessibility, then switch PinTop on. After each update, macOS asks for this again."
-                     : screen
-                     ? "Click any window and press your pin shortcut."
                      : "Press your pin shortcut, then pick the window in macOS's picker.")
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
@@ -151,7 +125,6 @@ struct PermissionCard: View {
     let title: String
     let why: String
     let granted: Bool
-    var optional = false
     let actionTitle: String
     let action: () -> Void
     let openSettings: () -> Void
@@ -169,8 +142,6 @@ struct PermissionCard: View {
                     if granted {
                         StatusPill(text: "Allowed", symbol: "checkmark", color: .green)
                             .transition(.scale.combined(with: .opacity))
-                    } else if optional {
-                        StatusPill(text: "Off", symbol: "minus", color: .gray)
                     } else {
                         StatusPill(text: "Needed", symbol: "exclamationmark", color: .orange)
                     }
@@ -183,12 +154,6 @@ struct PermissionCard: View {
                     if granted {
                         Button("Open in System Settings", action: openSettings)
                             .controlSize(.small)
-                    } else if optional {
-                        Button(actionTitle, action: action)
-                            .controlSize(.small)
-                        Text("Then switch PinTop on in the list.")
-                            .font(.system(size: 11))
-                            .foregroundStyle(.secondary)
                     } else {
                         Button(actionTitle, action: action)
                             .buttonStyle(BrandButtonStyle())

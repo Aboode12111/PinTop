@@ -177,10 +177,9 @@ enum Mouse {
 
 /// Permission checks and shortcuts into System Settings.
 enum Permissions {
+    /// The only permission PinTop needs. Windows are chosen in macOS's own window
+    /// picker, which needs no Screen Recording permission.
     static var hasAccessibility: Bool { SnapshotMode.isActive || AXIsProcessTrusted() }
-    /// Optional. With it, the shortcut pins the window you're using right away;
-    /// without it, you choose the window in macOS's window picker.
-    static var hasScreenRecording: Bool { SnapshotMode.isActive || CGPreflightScreenCaptureAccess() }
     /// Everything PinTop can't work without.
     static var requiredGranted: Bool { hasAccessibility }
 
@@ -194,13 +193,6 @@ enum Permissions {
         let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
         _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
         openAccessibilitySettings()
-    }
-
-    static func requestScreenRecording() {
-        clearStaleEntryOncePerBuild(service: "ScreenCapture")
-        if !CGRequestScreenCaptureAccess() {
-            openScreenRecordingSettings()
-        }
     }
 
     /// When PinTop last asked for Accessibility (or started without it).
@@ -277,10 +269,6 @@ enum Permissions {
 
     static func openAccessibilitySettings() {
         open("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
-    }
-
-    static func openScreenRecordingSettings() {
-        open("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")
     }
 
     private static func open(_ string: String) {

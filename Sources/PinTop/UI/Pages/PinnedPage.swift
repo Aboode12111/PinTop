@@ -79,9 +79,9 @@ struct PinnedPage: View {
                     .font(.system(size: 16, weight: .semibold))
                 if let s = settings.shortcut(for: .togglePin) {
                     HStack(spacing: 6) {
-                        Text("Click any window and press")
+                        Text("Press")
                         KeycapRow(keys: s.keycaps, size: 10.5)
-                        Text("or pick one here.")
+                        Text("or click below to pick a window.")
                     }
                     .font(.system(size: 12.5))
                     .foregroundStyle(.secondary)

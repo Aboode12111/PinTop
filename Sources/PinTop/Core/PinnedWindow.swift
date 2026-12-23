@@ -2,13 +2,6 @@ import AppKit
 import CoreMedia
 import ScreenCaptureKit
 
-enum PinError: LocalizedError {
-    case windowNotCapturable
-    var errorDescription: String? {
-        "macOS wouldn't let PinTop show this window. Try pinning it again."
-    }
-}
-
 /// One pinned window: streams its pixels with ScreenCaptureKit into a floating
 /// overlay, and keeps that overlay glued to the real window.
 final class PinnedWindow: NSObject, SCStreamOutput, SCStreamDelegate, OverlayDelegate {
@@ -74,30 +67,10 @@ final class PinnedWindow: NSObject, SCStreamOutput, SCStreamDelegate, OverlayDel
 
     // MARK: Lifecycle
 
-    /// Starts the live copy. `pickedFilter` comes from macOS's window picker; without
-    /// it PinTop looks the window up itself, which needs Screen Recording.
-    func start(pickedFilter: SCContentFilter? = nil, completion: @escaping (Error?) -> Void) {
+    /// Starts the live copy of the window chosen in macOS's window picker.
+    func start(filter: SCContentFilter, completion: @escaping (Error?) -> Void) {
         installObserver()
         onFirstCapture = completion
-        if let pickedFilter {
-            begin(filter: pickedFilter)
-            return
-        }
-        SCShareableContent.getExcludingDesktopWindows(false, onScreenWindowsOnly: false) { [weak self] content, error in
-            DispatchQueue.main.async {
-                guard let self, !self.stopped else { return }
-                guard let scWindow = content?.windows.first(where: { $0.windowID == self.windowID }) else {
-                    Log.debug("window \(self.windowID) not in shareable content: \(String(describing: error))")
-                    self.finishFirstCapture(error ?? PinError.windowNotCapturable)
-                    return
-                }
-                self.begin(filter: SCContentFilter(desktopIndependentWindow: scWindow))
-            }
-        }
-    }
-
-    private func begin(filter: SCContentFilter) {
-        guard !stopped else { return }
         self.filter = filter
         updateCapture()
     }

@@ -68,7 +68,9 @@ macOS doesn't let one app change the stacking order of another app's windows.
 PinTop works around that:
 
 1. It streams the pinned window with ScreenCaptureKit into a borderless panel
-   at the floating window level, exactly over the real window.
+   at the floating window level, exactly over the real window. The window is
+   chosen in macOS's window picker (`SCContentSharingPicker`), so PinTop needs
+   no Screen Recording permission.
 2. It follows the real window with Accessibility notifications as it moves or
    resizes.
 3. Clicking the floating copy brings the real window forward, so you type

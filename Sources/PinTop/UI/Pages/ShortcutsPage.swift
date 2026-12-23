@@ -54,9 +54,7 @@ struct ShortcutsPage: View {
             VStack(spacing: 3) {
                 Text("Your pin key")
                     .font(.system(size: 14, weight: .semibold))
-                Text(Permissions.hasScreenRecording
-                     ? "Click any window, then press it. That window now floats above everything else."
-                     : "Press it, then pick the window in macOS's picker. That window now floats above everything else.")
+                Text("Press it, then pick the window in macOS's picker. That window now floats above everything else.")
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)

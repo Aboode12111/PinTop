@@ -28,9 +28,8 @@ final class PinManager: ObservableObject {
     private var observers: [NSObjectProtocol] = []
     private var cancellables: Set<AnyCancellable> = []
     private var pending: Set<CGWindowID> = []
-    /// Windows pinned through macOS's window picker.
-    private var picked: Set<CGWindowID> = []
-    var hasPickedWindows: Bool { !picked.isEmpty }
+    /// Whether anything is pinned (every pin is chosen in macOS's window picker).
+    var hasPickedWindows: Bool { !pins.isEmpty }
     private var lastFrameRate = AppSettings.shared.frameRate
 
     private init() {}
@@ -77,7 +76,8 @@ final class PinManager: ObservableObject {
 
     // MARK: Commands
 
-    /// Pins the window you're using, or unpins it if it is already pinned.
+    /// Unpins the window you're using if it is pinned; otherwise opens macOS's
+    /// window picker to choose the window to pin.
     func toggleFocusedWindow() {
         guard Permissions.hasAccessibility else {
             HUD.shared.show(symbol: "lock.fill", title: "Accessibility access needed", subtitle: "Open PinTop settings to allow it", tint: .systemOrange)
@@ -87,30 +87,14 @@ final class PinManager: ObservableObject {
         let app = NSWorkspace.shared.frontmostApplication
         let isSelf = app?.processIdentifier == ProcessInfo.processInfo.processIdentifier
         let window = app.flatMap { isSelf ? nil : AX.focusedWindow(of: $0.processIdentifier) }
-        let id = window.flatMap(AX.windowID(of:))
-
-        if let id, pins[id] != nil {
+        if let id = window.flatMap(AX.windowID(of:)), pins[id] != nil {
             unpin(windowID: id)
             return
         }
-        // Without Screen Recording, the person picks the window in macOS's own picker.
-        guard Permissions.hasScreenRecording else {
-            pickWithSystemPicker()
-            return
-        }
-        if isSelf {
-            HUD.shared.show(symbol: "cursorarrow.click.2", title: "Click the window to pin first", subtitle: "Then press the shortcut", tint: .systemBlue)
-            return
-        }
-        guard let app, let window, let id else {
-            HUD.shared.show(symbol: "macwindow.badge.plus", title: "No window to pin", subtitle: app?.localizedName, tint: .systemGray)
-            return
-        }
-        pin(element: window, pid: app.processIdentifier, windowID: id)
+        pickWithSystemPicker()
     }
 
     /// Opens macOS's window picker; the window chosen there gets pinned.
-    /// Works without the Screen Recording permission.
     func pickWithSystemPicker() {
         guard Permissions.hasAccessibility else {
             SettingsWindowController.shared.show(page: .permissions)
@@ -129,29 +113,11 @@ final class PinManager: ObservableObject {
                 return
             }
             guard self.pins[target.id] == nil else { return }
-            self.pin(element: element, pid: target.pid, windowID: target.id, pickedFilter: filter)
+            self.pin(element: element, pid: target.pid, windowID: target.id, filter: filter)
         }
     }
 
-    /// Pins a window chosen in the window picker.
-    func pin(windowID: CGWindowID, pid: pid_t) {
-        guard pins[windowID] == nil else { return }
-        guard Permissions.hasAccessibility else {
-            SettingsWindowController.shared.show(page: .permissions)
-            return
-        }
-        guard let element = AX.findWindow(pid: pid, windowID: windowID) else {
-            HUD.shared.show(symbol: "exclamationmark.triangle.fill", title: "Couldn't reach that window", subtitle: "Try clicking it and using the shortcut", tint: .systemOrange)
-            return
-        }
-        guard Permissions.hasScreenRecording else {
-            pickWithSystemPicker()
-            return
-        }
-        pin(element: element, pid: pid, windowID: windowID)
-    }
-
-    private func pin(element: AXUIElement, pid: pid_t, windowID: CGWindowID, pickedFilter: SCContentFilter? = nil) {
+    private func pin(element: AXUIElement, pid: pid_t, windowID: CGWindowID, filter: SCContentFilter) {
         guard !pending.contains(windowID) else { return }
         pending.insert(windowID)
 
@@ -160,10 +126,9 @@ final class PinManager: ObservableObject {
         pinned.onTitleChange = { [weak self] in self?.publish() }
         pins[windowID] = pinned
         order.append(windowID)
-        if pickedFilter != nil { picked.insert(windowID) }
         publish()
 
-        pinned.start(pickedFilter: pickedFilter) { [weak self] error in
+        pinned.start(filter: filter) { [weak self] error in
             guard let self else { return }
             self.pending.remove(windowID)
             if let error {
@@ -184,7 +149,7 @@ final class PinManager: ObservableObject {
         order.removeAll { $0 == windowID }
         pending.remove(windowID)
         pinned.stop()
-        if picked.remove(windowID) != nil { SystemPicker.shared.turnOffIfUnused() }
+        SystemPicker.shared.turnOffIfUnused()
         publish()
         if !silent {
             HUD.shared.show(icon: pinned.appIcon, symbol: "pin.slash.fill", title: reason ?? "Unpinned", subtitle: pinned.displayTitle, tint: .systemGray)
@@ -272,16 +237,5 @@ final class PinManager: ObservableObject {
             if let n = info[kCGWindowNumber as String] as? NSNumber { ids.insert(CGWindowID(n.uint32Value)) }
         }
         return ids
-    }
-
-    /// Window ID → stacking position (0 = frontmost) for windows on the current Space.
-    static func frontToBackOrder() -> [CGWindowID: Int] {
-        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
-                as? [[String: Any]] else { return [:] }
-        var order: [CGWindowID: Int] = [:]
-        for (index, info) in list.enumerated() {
-            if let n = info[kCGWindowNumber as String] as? NSNumber { order[CGWindowID(n.uint32Value)] = index }
-        }
-        return order
     }
 }

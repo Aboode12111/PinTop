@@ -107,11 +107,11 @@ struct HowItWorksStrip: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            step(1, "cursorarrow.click", "Click a window", "Any app, any window.")
-            chevron
             stepKeys
             chevron
-            step(3, "pin.fill", "It stays on top", "Click it to use it. Press again to let go.")
+            step(2, "macwindow.on.rectangle", "Pick the window", "Any app, in macOS's window picker.")
+            chevron
+            step(3, "pin.fill", "It stays on top", "Click it to use it. Press the shortcut in it to let go.")
         }
         .padding(14)
         .background(

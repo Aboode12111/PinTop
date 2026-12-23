@@ -129,7 +129,7 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .togglePin: return "Pin / unpin the window you're using"
+        case .togglePin: return "Pin a window / unpin the one you're using"
         case .unpinAll: return "Unpin all windows"
         case .toggleVisibility: return "Hide / show pinned windows"
         }
@@ -137,7 +137,7 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
 
     var subtitle: String {
         switch self {
-        case .togglePin: return "Press it in any window to keep it on top. Press it again to let go."
+        case .togglePin: return "Press it, then pick a window to keep it on top. Press it in a pinned window to let go."
         case .unpinAll: return "Let go of every pinned window at once."
         case .toggleVisibility: return "Hide pinned windows for a moment, without unpinning them."
         }

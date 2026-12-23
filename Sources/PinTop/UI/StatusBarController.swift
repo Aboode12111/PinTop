@@ -57,20 +57,12 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         let settings = AppSettings.shared
         let manager = PinManager.shared
 
-        let pinItem = ClosureMenuItem(title: "Pin / Unpin Current Window", symbol: "pin") {
-            // Let the menu close and focus return to the previous app first.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { manager.toggleFocusedWindow() }
+        let pinItem = ClosureMenuItem(title: "Choose a Window to Pin…", symbol: "macwindow.on.rectangle") {
+            // Let the menu close first.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { manager.pickWithSystemPicker() }
         }
         decorate(pinItem, with: settings.shortcut(for: .togglePin))
         menu.addItem(pinItem)
-
-        menu.addItem(ClosureMenuItem(title: "Choose a Window to Pin…", symbol: "macwindow.on.rectangle") {
-            if Permissions.hasScreenRecording {
-                SettingsWindowController.shared.show(page: .pinned, openPicker: true)
-            } else {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { manager.pickWithSystemPicker() }
-            }
-        })
 
         menu.addItem(.separator())
 

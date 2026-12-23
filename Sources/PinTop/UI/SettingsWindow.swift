@@ -53,16 +53,10 @@ enum SettingsPage: String, CaseIterable, Identifiable {
 
 final class SettingsNavigation: ObservableObject {
     @Published var page: SettingsPage = .general
-    @Published var showPicker = false
 
-    /// "Choose a window to pin": PinTop's own list when Screen Recording is on,
-    /// otherwise macOS's window picker, which needs no permission.
+    /// "Choose a window to pin" opens macOS's window picker.
     func chooseWindow() {
-        if Permissions.hasScreenRecording {
-            showPicker = true
-        } else {
-            PinManager.shared.pickWithSystemPicker()
-        }
+        PinManager.shared.pickWithSystemPicker()
     }
 }
 
@@ -71,16 +65,13 @@ final class SettingsWindowController: NSObject {
     let nav = SettingsNavigation()
     private var window: NSWindow?
 
-    func show(page: SettingsPage, openPicker: Bool = false) {
+    func show(page: SettingsPage) {
         nav.page = page
         let window = self.window ?? makeWindow()
         self.window = window
         if !window.isVisible { window.center() }
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
-        if openPicker {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { self.nav.chooseWindow() }
-        }
     }
 
     private func makeWindow() -> NSWindow {
@@ -92,8 +83,7 @@ final class SettingsWindowController: NSObject {
         window.title = "PinTop Settings"
         window.isMovableByWindowBackground = true
         NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification,
-                                               object: window, queue: .main) { [weak self] _ in
-            self?.nav.showPicker = false
+                                               object: window, queue: .main) { _ in
             HotKeyCenter.shared.isPaused = false
         }
         return window
@@ -139,12 +129,6 @@ struct SettingsRootView: View {
         .frame(minWidth: 820, maxWidth: .infinity, minHeight: 580, maxHeight: .infinity)
         .ignoresSafeArea()
         .animation(.easeOut(duration: 0.2), value: nav.page)
-        .sheet(isPresented: $nav.showPicker) {
-            WindowPickerView()
-                .environmentObject(nav)
-                .environmentObject(AppSettings.shared)
-                .environmentObject(PinManager.shared)
-        }
     }
 
     private var pageContent: some View {
@@ -237,7 +221,7 @@ struct Sidebar: View {
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(.secondary)
                     KeycapRow(keys: shortcut.keycaps, size: 12)
-                    Text("Press it in any window to keep that window on top.")
+                    Text("Press it, then pick the window to keep on top.")
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)

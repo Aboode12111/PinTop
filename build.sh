@@ -9,7 +9,7 @@
 #   UNIVERSAL=1           build one app that runs on Apple silicon and Intel Macs
 #   VERSION=1.2.0         version number shown in About
 #   SIGN_IDENTITY="..."   signing certificate name. A stable certificate keeps the
-#                         Accessibility and Screen Recording permissions across
+#                         Accessibility permission across
 #                         rebuilds; the default ad-hoc signature does not.
 set -euo pipefail
 cd "$(dirname "$0")"

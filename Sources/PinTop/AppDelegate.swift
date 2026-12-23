@@ -32,7 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .sink { [weak self] in self?.reregisterIfNeeded() }
             .store(in: &cancellables)
 
-        Log.debug("launched: accessibility \(Permissions.hasAccessibility), screen recording \(Permissions.hasScreenRecording), build \(Permissions.buildIdentity.prefix(12)), at \(Bundle.main.bundlePath)")
+        Log.debug("launched: accessibility \(Permissions.hasAccessibility), build \(Permissions.buildIdentity.prefix(12)), at \(Bundle.main.bundlePath)")
         let restartedForAccessibility = AccessibilityWatcher.consumeRestartFlag()
         PinManager.shared.start()
         statusBar.start()
